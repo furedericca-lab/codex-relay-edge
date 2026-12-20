@@ -19,3 +19,9 @@ The decoded output exactly matched the direct host output in each replay; the ou
 The inherited mixed corpus included an intermediate completion marker. Both real hosts stopped at it. Replaying a protocol-valid full version with the single completion moved to the end produced 592,920 plain bytes and 60,942 compressed bytes on B (534,918 to 17,232 without the image). These numbers must not be compared to the prematurely terminated mixed corpus.
 
 Eight local Rust tests passed, covering path/version gates, scope partitioning, exact frame limits, cross-chunk first-event handling, checksum, byte restoration and early disconnection. Source-only validation is distinct from RS installation. Quantified weak-network A/B and an independently reviewed release are separate gates; neither is claimed by this candidate note.
+
+## Corrective work branch
+
+The repaired candidate fixes dispatchable first-data detection without rewriting SSE, including heartbeat-only blocks, fragmented records, CR/LF and a timeout before a full data record. It uses a fixed 64 ms / 96 KiB flush policy and the existing 4,095-byte RPC data slice. The real RS RC web route is used by the [compatibility gate](rs-upgrades.md), including preview, upload and enablement without an override.
+
+The same-RS 48/64 ms controlled experiment showed lower packet counts at 64 ms but mixed results under induced loss; this choice is not a performance pass. The approved old package must run on RS 3.67.0, so a comparison to the repaired RC includes a host-version change. Publish no claim of weak-network non-regression until the release comparison is verified.

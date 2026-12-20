@@ -10,6 +10,19 @@ use zeroize::Zeroizing;
 
 #[tokio::main(flavor = "multi_thread", worker_threads = 2)]
 async fn main() {
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|v| v == "--build-info")
+    {
+        println!(
+            "codex-relay-edge {} flush_ms={} batch_bytes={} rpc_data_bytes={}",
+            env!("CARGO_PKG_VERSION"),
+            stream::FLUSH_AFTER.as_millis(),
+            stream::BATCH_LIMIT_BYTES,
+            stream::RPC_DATA_BYTES,
+        );
+        return;
+    }
     if start().await.is_err() {
         eprintln!("relay-edge: initialization or host session failed");
         std::process::exit(1);

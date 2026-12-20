@@ -32,7 +32,7 @@ results = {"variant": REV, "fixtures":{}}
 def post_json(j):
     return json.dumps(j, separators=(",", ":"), ensure_ascii=False).encode()
 
-def call(method, path, headers=None, body=None, base=ROOT, timeout=15):
+def call(method, path, headers=None, body=None, base=ROOT, timeout=15, accept_truncated=False):
     u = urlsplit(base)
     assert u.hostname == "127.0.0.1"
     c = http.client.HTTPConnection(u.hostname, u.port, timeout=timeout)
@@ -44,7 +44,18 @@ def call(method, path, headers=None, body=None, base=ROOT, timeout=15):
         for item in r.headers.get_all("set-cookie", []):
             if item.startswith("cpr_session="): head["set-cookie"] = item
         timing = (time.monotonic_ns()-start)/1e6
-        return r.status, head, r.read(), timing
+        if not accept_truncated:
+            return r.status, head, r.read(), timing
+        saved = bytearray()
+        try:
+            while one := r.read1(8192):
+                saved.extend(one)
+                assert len(saved) <= 128 * 1024, "Unexpected test response size"
+        except http.client.IncompleteRead as e:
+            saved.extend(e.partial)
+        except (ConnectionError, socket.timeout):
+            pass
+        return r.status, head, bytes(saved), timing
     finally:
         c.close()
 
@@ -83,7 +94,7 @@ def fixture():
             event("response.output_text.delta",{"sequence_number":2,"delta":" second"}),
             event("response.completed",{"response":{"id":"resp_smoke","status":"completed","output":[],"usage":{"input_tokens":4,"output_tokens":3,"total_tokens":7}}})]
 frames = fixture()
-cut = False
+cut = 0
 requests_seen = []
 class Model(http.server.BaseHTTPRequestHandler):
     protocol_version="HTTP/1.1"
@@ -101,20 +112,20 @@ class Model(http.server.BaseHTTPRequestHandler):
         try:
             for idx,frame in enumerate(frames):
                 self.wfile.write(("%x\r\n"%len(frame)).encode()+frame+b"\r\n");self.wfile.flush()
-                if cut:
+                if cut and idx + 1 == cut:
                     self.close_connection=True
                     self.connection.shutdown(socket.SHUT_RDWR);return
                 if idx==0 or idx%6==0: time.sleep(.005)
             self.wfile.write(b"0\r\n\r\n");self.wfile.flush()
         except (OSError,ConnectionError): pass
 
-def z(args, buf):
-    return subprocess.run(["zstd","-q","-c",*args],input=buf,stdout=subprocess.PIPE,stderr=subprocess.PIPE,check=True).stdout
-def dict_decode(wire, req):
-    if not req: return z(["-d"], wire)
+def z(args, buf, check=True):
+    return subprocess.run(["zstd","-q","-c",*args],input=buf,stdout=subprocess.PIPE,stderr=subprocess.PIPE,check=check).stdout
+def dict_decode(wire, req, check=True):
+    if not req: return z(["-d"], wire, check=check)
     with tempfile.NamedTemporaryFile(dir=OUT) as d:
         d.write(b"\0"+req[-96*1024:]);d.flush()
-        return z(["-d","-D",d.name],wire)
+        return z(["-d","-D",d.name],wire,check=check)
 def report(stage):
     results["stage"]=stage
     (OUT/"relay-smoke-results.json").write_text(json.dumps(results, sort_keys=True, indent=2))
@@ -128,15 +139,27 @@ def run(after_functional=None):
     assert cookie
     report("authenticated")
     archive=PKG.read_bytes();digest=hashlib.sha256(archive).hexdigest()
-    v=admin("/api/admin/plugins/artifacts/upload/verify",archive=archive)
-    install=admin("/api/admin/plugins/artifacts/upload?sha256="+digest,archive=archive)
+    browser_upload=os.environ.get("LAB_WEB_UPLOAD") == "1"
+    if browser_upload:
+        assert REV == "B", "Browser gate targets current RS packages."
+        from rs_browser import install_in_browser
+        installed_id,results["webUpload"]=install_in_browser(
+            ROOT,PKG,os.environ["LAB_ADMIN_USER"],os.environ["LAB_ADMIN_PASSWORD"],digest,pair)
+        v=next(a for a in rows(admin("/api/admin/plugins/artifacts")) if a["metadata"]["sha256"]==digest)
+        install={"defaultInstanceId":installed_id}
+    else:
+        v=admin("/api/admin/plugins/artifacts/upload/verify",archive=archive)
+        install=admin("/api/admin/plugins/artifacts/upload?sha256="+digest,archive=archive)
     instance_id=install["defaultInstanceId"]
     def instance(): return next(x for x in rows(admin("/api/admin/plugins/instances")) if x["id"]==instance_id)
     old=instance()
     assert old.get("compatibilityWarning") is None and old.get("loadError") is None,(bool(old.get("compatibilityWarning")),bool(old.get("loadError")))
-    assert old["configurationRequired"] and not old["running"]
-    update={"name":old["name"],"artifactSha256":digest,"enabled":True,"configuration":{},"secrets":{"relay-key":pair},"bindings":old["bindings"],"expectedRevision":old["revision"]}
-    admin("/api/admin/plugins/instances/update",{"id":instance_id,"instance":update})
+    if browser_upload:
+        assert old["artifactSha256"]==digest and old["enabled"] and not old["configurationRequired"]
+    else:
+        assert old["configurationRequired"] and not old["running"]
+        update={"name":old["name"],"artifactSha256":digest,"enabled":True,"configuration":{},"secrets":{"relay-key":pair},"bindings":old["bindings"],"expectedRevision":old["revision"]}
+        admin("/api/admin/plugins/instances/update",{"id":instance_id,"instance":update})
     deadline=time.monotonic()+12
     while time.monotonic()<deadline and not instance()["running"]: time.sleep(.12)
     info=instance()
@@ -147,6 +170,8 @@ def run(after_functional=None):
     if REV=="B":
         assert md.get("displayName")=="Codex Relay Edge"
         assert con["httpPaths"]==["/v1/compress","/v1/compress/*"]
+        exact_root=call("GET","/v1/compress")
+        assert exact_root[0]==404 and b"RELAY_ROUTE_NOT_FOUND" in exact_root[2]
     report("installed-enabled-no-override")
     admin("/api/admin/accounts/import",{"provider":"openai","data":{"authentication_kind":"api_key","name":"local-synthetic","base_url":f"http://127.0.0.1:{server.server_port}/v1","api_key":upkey,"protocol":"responses","transport":"http"}})
     mk=admin("/api/admin/client-keys/create",{"name":"offline-smoke","groupIds":[],"maxConcurrency":8,"requestsPerMinute":0})
@@ -201,17 +226,15 @@ def run(after_functional=None):
         results["fixtures"][name]={"plainBytes":len(decoded),"wireBodyBytes":len(via[2]),"remainingPercent":round(100*len(via[2])/max(1,len(decoded)),3),"sha256":hashlib.sha256(decoded).hexdigest(),"exactVsDirect":True}
         report("fixture:"+name)
     assert requests_seen and all(not pair_seen and ok for _,pair_seen,ok in requests_seen)
-    frames=fixture();cut=True
+    frames=fixture();cut=3
     try:
-        x=call("POST","/v1/compress/responses",coded,packed)
-        if x[1].get("x-relay-codec")=="zstd-r1":
-            try: p=dict_decode(x[2],req)
-            except subprocess.CalledProcessError: p=b""
-            assert b"response.completed" not in p
-        else: assert x[0]>=400
-    except (http.client.IncompleteRead,ConnectionError,socket.timeout): pass
-    finally: cut=False
-    results["cutWithoutSuccess"]=True
+        x=call("POST","/v1/compress/responses",coded,packed,accept_truncated=True)
+        assert x[0]==200 and x[1].get("x-relay-codec")=="zstd-r1"
+        prefix=dict_decode(x[2],req,check=False)
+        assert b"response.output_text.delta" in prefix, "Test never received a positive prefix"
+        assert b"response.completed" not in prefix
+    finally: cut=0
+    results["cutWithoutSuccess"]={"partialTextReceived":True,"decodedBytes":len(prefix)}
     if after_functional:
         after_functional(server,model_auth["Authorization"],pair,upkey,results)
     if REV=="B":
@@ -259,6 +282,25 @@ def run(after_functional=None):
     assert call("GET","/v1/models",model_auth,timeout=4)[0]==200
     assert any(i["id"]==instance_id for i in rows(admin("/api/admin/plugins/instances")))
     results["disabledModelAndAdmin"]=True
+    if REV=="B":
+        disabled=instance()
+        deadline=time.monotonic()+12
+        while disabled["running"] and time.monotonic()<deadline:
+            time.sleep(.1)
+            disabled=instance()
+        assert not disabled["enabled"] and not disabled["running"]
+        # Restart using the saved secret. Never copy or resend secret material.
+        admin("/api/admin/plugins/instances/update",{"id":instance_id,"instance":{
+            "name":disabled["name"],"artifactSha256":digest,"enabled":True,
+            "configuration":{},"bindings":disabled["bindings"],"expectedRevision":disabled["revision"]}})
+        deadline=time.monotonic()+12
+        while time.monotonic()<deadline and not instance()["running"]: time.sleep(.1)
+        resumed=instance()
+        assert resumed["running"] and resumed.get("compatibilityWarning") is None
+        assert call("GET","/v1/models",model_auth,timeout=4)[0]==200
+        assert call("GET","/v1/compress/models",hdr,timeout=4)[0]==200
+        assert call("GET","/v1/compress/models",{**hdr,"X-Relay-Key":secrets.token_urlsafe(36)},timeout=4)[0]==401
+        results["restart"]={"running":True,"ordinaryApi":200,"retainedPair":200,"wrongPair":401,"resentSecret":False}
     report("completed")
     server.shutdown()
 

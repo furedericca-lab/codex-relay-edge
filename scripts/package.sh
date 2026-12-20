@@ -24,4 +24,5 @@ set -- "$stage"/*.tar.gz
 test "$#" = 1 && test -f "$1"
 cp -- "$1" "dist/$name"
 (cd dist && sha256sum "$name" > "$name.sha256" && sha256sum -c "$name.sha256")
+python3 qa/check_package.py "dist/$name"
 printf '%s\n' "$root/dist/$name"

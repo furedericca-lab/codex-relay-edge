@@ -384,7 +384,10 @@ mod tests {
             ("3.68.0-rc.1", true),
             ("3.68.0-rc.2", true),
             ("3.68.0", true),
+            ("3.68.1", true),
+            ("3.69.0-rc.1", false),
             ("3.72.1", true),
+            ("4.0.0", true),
         ] {
             assert_eq!(req.matches(&name.parse().unwrap()), ok);
         }
