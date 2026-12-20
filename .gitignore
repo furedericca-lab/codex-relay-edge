@@ -1,0 +1,11 @@
+/target/
+/dist/
+/.runtime/
+*.tar.gz
+*.sha256
+.env
+.env.*
+!*.example
+
+__pycache__/
+*.py[cod]
