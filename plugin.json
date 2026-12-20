@@ -1,0 +1,51 @@
+{
+  "manifestVersion": 2,
+  "name": "relay-edge",
+  "displayName": "Codex Relay Edge",
+  "publisher": "decision-service",
+  "version": "0.2.0",
+  "description": "Host-scoped zstd-r1 relay for /v1/compress and its descendants; model authorization stays with the gateway.",
+  "license": "UNLICENSED",
+  "engines": {
+    "codex-proxy-rs": ">=3.68.0-rc.1"
+  },
+  "main": "bin/relay-edge",
+  "runtime": "trustedProcess",
+  "contributes": {
+    "middleware": {
+      "id": "decision-service.relay-edge.middleware",
+      "version": 6,
+      "stages": [
+        "http"
+      ],
+      "inputFormats": [
+        "http"
+      ],
+      "outputFormats": [
+        "http"
+      ],
+      "httpPaths": [
+        "/v1/compress",
+        "/v1/compress/*"
+      ]
+    }
+  },
+  "configurationSchema": {
+    "type": "object",
+    "properties": {
+      "relay-key": {
+        "type": "string",
+        "minLength": 32,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9_-]+$"
+      }
+    },
+    "required": [
+      "relay-key"
+    ],
+    "additionalProperties": false
+  },
+  "secretFields": [
+    "relay-key"
+  ]
+}

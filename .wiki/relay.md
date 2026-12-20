@@ -1,0 +1,9 @@
+# Relay contract
+
+Request path: a paired local relay → HTTPS → RS's native HTTP path filter → Codex Relay Edge → the host’s normal model route. The root and descendant patterns are declared in the manifest and registered from that same manifest at startup. Names that share only the prefix, such as `/v1/compression`, must bypass the plugin. The exact root is scoped so errors on that path cannot capture neighboring requests; it is not a model endpoint.
+
+**Request:** pair secret, codec negotiation and input digest are checked before taking the next host step. Model credentials and recognized session context go to the existing RS chain; pair credentials do not. A bounded in-memory history permits authenticated request-prefix reuse and optional response dictionaries. An unknown request prefix returns an explicit cache miss before invoking the model. The plugin accepts a model path, never an upstream URL.
+
+**Response:** HTTP status and permitted metadata are relayed. One checksummed zstd frame carries the body, including unmodified SSE bytes. The first whole SSE event is flushed immediately; later writes may be batched briefly. Cancellation and upstream body errors abort the stream. The plugin creates no SSE messages or success terminators. A zstd checksum detects accidental corruption; HTTPS and the two separate credentials provide transport and access protection.
+
+**Testing:** build with `cargo test --locked` and use the official packager. Install the archived build through a fresh, isolated RS host with PostgreSQL/Redis and a local synthetic model service. Verify the package without compatibility overrides, its real HTTP path declaration and preservation of ordinary gateway authorization. Run identical request/response bytes on supported old and new hosts; report the host versions alongside compression and timing figures. Do not commit real session contents, keys or database snapshots.
