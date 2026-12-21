@@ -130,7 +130,9 @@ async fn start() -> Result<(), Box<dyn std::error::Error>> {
     .ok_or("invalid inner policy")?;
     let bootstrap = mode != inner::Mode::Off && cfg["trust-relay-key"] == true;
     if bootstrap && shared.is_none() {
-        shared = Some(shared_pair::provision(profile.as_deref())?);
+        shared = Some(shared_pair::provision(profile.as_deref()).inspect_err(|_| {
+            eprintln!("relay-edge: cannot initialize pairing identity; check private state directory ownership, permissions and existing identity files");
+        })?);
     }
     let legacy_trusted = settings::origin_configured(cfg);
     if mode != inner::Mode::Off && shared.is_none() && !legacy_trusted {

@@ -3,7 +3,7 @@
   "name": "relay-edge",
   "displayName": "Codex Relay Edge",
   "publisher": "decision-service",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "description": "Host-scoped zstd-r1 relay for /v1/compress and its descendants; model authorization stays with the gateway.",
   "license": "Apache-2.0",
   "engines": {
@@ -80,7 +80,7 @@
       "^inner-state-dir$": {
         "type": "string",
         "title": "Private medium-key and replay-state directory",
-        "description": "Optional absolute directory on a durable, local filesystem. Defaults to the service account state directory; when it has no usable home, provision /var/lib/codex-relay-edge. Do not share one pairing across independent RS replicas."
+        "description": "Optional absolute private directory on a durable local filesystem. New stock RS containers use /app/.runtime/data/codex-relay-edge. Existing account state is preserved. Do not share one pairing across independent RS replicas."
       },
       "^inner-public-endpoint$": {
         "type": "string",

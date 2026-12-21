@@ -2,7 +2,7 @@
 
 [English](README.md) · **繁體中文**
 
-**Source: RS 0.2.6 · Orca 0.2.6**
+**Source: RS 0.2.7 · Orca 0.2.6** · [RS container storage](README.md#optional-protect-traffic-inside-https)
 
 Codex Relay Edge 壓縮電腦與 Codex Proxy RS 之間的請求與串流回應。在 Orca 切換壓縮時，不會中斷正在接收的回覆。如果伺服器已啟用 RS 插件，請直接看[第 2 步](#2-在電腦安裝-orca-插件)。
 

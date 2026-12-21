@@ -2,13 +2,13 @@
 
 **English** · [Traditional Chinese](README.zh.md)
 
-**Source: RS 0.2.6 · Orca 0.2.6**
+**Source: RS 0.2.7 · Orca 0.2.6**
 
 Codex Relay Edge compresses Codex requests and streamed responses between your computer and Codex Proxy RS. Switch compression on or off in Orca without interrupting a reply. If the RS plugin is already enabled, [start with the client](#2-install-the-orca-plugin-on-your-computer).
 
 ## Packages
 
-**Download [RS and Orca 0.2.5](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.5).** No build is required. These published packages support manual pairing. For automatic pairing with a trusted relay key, build both 0.2.6 packages below. The Orca ZIP includes the desktop panel and the [headless CLI](#wsl-and-headless-terminals). In WSL, use the Linux ZIP for your distribution's architecture.
+**Download [RS and Orca 0.2.5](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.5).** No build is required. These published packages support manual pairing. For automatic pairing in the stock RS container, [build RS 0.2.7](#build-from-source) and use Orca 0.2.6. The Orca ZIP includes the desktop panel and the [headless CLI](#wsl-and-headless-terminals). In WSL, use the Linux ZIP for your distribution's architecture.
 
 | Install on | Platform | Package |
 | --- | --- | --- |
@@ -34,7 +34,9 @@ Requirements: Codex Proxy RS **v3.68.0-rc.1+**, Linux x64 and **glibc 2.34+**.
 
 **Off is the default.** Leave it off to keep using the existing RS URL, relay key, compression and HTTPS. Existing clients do not need to change their settings.
 
-**Trusted first pairing (0.2.6).** Use a unique, high-entropy `relay-key` known only to trusted participants. Ordinary relay traffic exposes it to the HTTPS terminator. If the path was not trusted, rotate the key before enabling this option and keep ordinary traffic stopped.
+**RS 0.2.7 container storage.** New installations in the stock RS container store pairing and replay state in `/app/.runtime/data/codex-relay-edge` on the persistent data volume. Keep the volume across upgrades. Do not change permissions on `/app`. An explicit `inner-state-dir`, `XDG_STATE_HOME`, or an existing account state directory takes precedence, in that order. The plugin never copies or migrates identities.
+
+**Trusted first pairing (0.2.6+).** Use a unique, high-entropy `relay-key` known only to trusted participants. Ordinary relay traffic exposes it to the HTTPS terminator. If the path was not trusted, rotate the key before enabling this option and keep ordinary traffic stopped.
 
 1. Pause model traffic and upgrade the server and clients. In **Plugins → Codex Relay Edge → Settings**, choose **Standard** or **Forward Secrecy** and enable **信任 relay-key 進行首次配對**. Save together. RS creates a separate random pairing identity in its private state directory or reuses the existing one. Back up that directory securely.
 2. With a saved ordinary key and no legacy origin pin, click **驗證並啟用加密連線** in Orca. For a new connection, enter the endpoint and `relay-key` and choose **用 relay-key 配對並啟用加密**. No terminal, additional listener or copy of the private pairing key is needed.

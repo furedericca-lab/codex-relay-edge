@@ -41,6 +41,32 @@ const PROVISION: [&str; 5] = [
     "pair-origin-trusted-bearer",
 ];
 
+fn home_state_dir(home: &Path) -> Option<PathBuf> {
+    let legacy = home.join(".local/state/codex-relay-edge");
+    match fs::symlink_metadata(&legacy) {
+        Ok(_) => return Some(legacy),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(_) => return None,
+    }
+    let runtime = home.join(".runtime");
+    let data = runtime.join("data");
+    let uid = crate::replay::effective_uid()?;
+    for path in [&runtime, &data] {
+        let meta = match fs::symlink_metadata(path) {
+            Ok(meta) => meta,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(legacy),
+            Err(_) => return None,
+        };
+        if !meta.is_dir()
+            || meta.mode() & 0o022 != 0
+            || !(meta.uid() == uid || (path == &runtime && meta.uid() == 0))
+        {
+            return None;
+        }
+    }
+    Some(data.join("codex-relay-edge"))
+}
+
 pub fn profile_path(cfg: &Value, id: &str) -> Option<PathBuf> {
     if id.is_empty()
         || id.len() > 128
@@ -50,20 +76,23 @@ pub fn profile_path(cfg: &Value, id: &str) -> Option<PathBuf> {
     {
         return None;
     }
-    let base = cfg
+    let explicit = cfg
         .get("inner-state-dir")
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty())
         .map(PathBuf::from)
         .or_else(|| {
             std::env::var_os("XDG_STATE_HOME").map(|s| PathBuf::from(s).join("codex-relay-edge"))
-        })
-        .or_else(|| {
-            std::env::home_dir()
-                .filter(|h| h.is_absolute() && h.parent().is_some() && h.is_dir())
-                .map(|h| h.join(".local/state/codex-relay-edge"))
-        })
-        .unwrap_or_else(|| PathBuf::from("/var/lib/codex-relay-edge"));
+        });
+    let base = if let Some(path) = explicit {
+        path
+    } else if let Some(home) =
+        std::env::home_dir().filter(|h| h.is_absolute() && h.parent().is_some() && h.is_dir())
+    {
+        home_state_dir(&home)?
+    } else {
+        PathBuf::from("/var/lib/codex-relay-edge")
+    };
     base.is_absolute()
         .then(|| base.join(format!("pair-origin-{id}.json")))
 }
@@ -642,6 +671,66 @@ mod tests {
         assert!(profile_path(&json!({"inner-state-dir":dir}), "../../wrong").is_none());
         assert!(profile_path(&json!({"inner-state-dir":dir}), "publisher.plugin-1").is_some());
         fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn stock_data_volume_persists_pairing_and_replay_across_restarts() {
+        let (home, _) = fixture();
+        let data = home.join(".runtime/data");
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o755)
+            .create(&data)
+            .unwrap();
+        let state = data.join("codex-relay-edge");
+        let start = || {
+            let base = home_state_dir(&home).unwrap();
+            assert_eq!(base, state);
+            let profile = base.join("pair-origin-test.json");
+            let key = crate::shared_pair::provision(Some(&profile)).unwrap();
+            let forward = crate::shared_pair::forward(Some(&profile)).unwrap();
+            let standard =
+                inner::Server::new(inner::Mode::Standard, None, base.to_str(), "test", None)
+                    .unwrap();
+            (key, forward, standard.public().unwrap())
+        };
+        let first = start();
+        assert!(owned(&state, false));
+        assert!(!home.join(".local").exists());
+        assert!(first == start());
+        fs::remove_dir_all(home).unwrap();
+    }
+    #[test]
+    fn existing_home_identity_takes_precedence_over_stock_data() {
+        let (home, _) = fixture();
+        let legacy = home.join(".local/state/codex-relay-edge");
+        assert_eq!(home_state_dir(&home).unwrap(), legacy);
+        let profile = legacy.join("pair-origin-test.json");
+        let key = crate::shared_pair::provision(Some(&profile)).unwrap();
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(home.join(".runtime/data"))
+            .unwrap();
+        assert_eq!(home_state_dir(&home).unwrap(), legacy);
+        assert!(crate::shared_pair::load(Some(&profile)).unwrap().unwrap() == key);
+        fs::set_permissions(&legacy, fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(home_state_dir(&home).unwrap(), legacy);
+        assert!(crate::shared_pair::load(Some(&profile)).is_err());
+        fs::remove_dir_all(home).unwrap();
+    }
+    #[test]
+    fn unsafe_stock_volume_never_redirects_pairing_state() {
+        let (home, _) = fixture();
+        let runtime = home.join(".runtime");
+        let data = runtime.join("data");
+        fs::DirBuilder::new().mode(0o700).create(&runtime).unwrap();
+        std::os::unix::fs::symlink(&home, &data).unwrap();
+        assert!(home_state_dir(&home).is_none());
+        fs::remove_file(&data).unwrap();
+        fs::create_dir(&data).unwrap();
+        fs::set_permissions(&data, fs::Permissions::from_mode(0o777)).unwrap();
+        assert!(home_state_dir(&home).is_none());
+        fs::remove_dir_all(home).unwrap();
     }
     #[test]
     fn stock_high_generates_once_and_rejects_deleted_keys() {
