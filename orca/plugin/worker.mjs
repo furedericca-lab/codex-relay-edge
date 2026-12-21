@@ -44,10 +44,9 @@ export function controller(exe,cmd){
 export function bridge(orca,io){
  const host=(k,v)=>orca.host.call(k,v);const read=async k=>(await host('storage.get',{key:k})).value
  const write=(k,v)=>host('storage.set',{key:k,value:v})
- // Older local builds stored just a revision. Never return undefined fields to Orca.
  async function settings(){
   const c=await read('settings')
-  return c?.remote&&c.home&&c.modelEnv?{remote:c.remote,modelEnv:c.modelEnv,home:c.home}:null
+  return c?.home&&c.modelEnv?{modelEnv:c.modelEnv,home:c.home}:null
  }
  let queue=Promise.resolve()
  async function run(op,arg={}){
@@ -76,19 +75,19 @@ export function bridge(orca,io){
    }
   }
   if(op==='install'||op==='start'){
-   const remote=endpoint(arg.remote||c?.remote||'')
-   if(c&&c.remote!==remote)throw of('endpoint_changed')
+   const remote=op==='install'?endpoint(arg.remote):''
+   if(op==='install'&&before.endpoint&&before.endpoint!==remote)throw of('endpoint_changed')
    const home=io.home(arg.home||c?.home||'')
    const modelEnv=envName(arg.modelEnv||c?.modelEnv||'OPENAI_API_KEY')
    if(c&&(home!==c.home||modelEnv!==c.modelEnv))throw of('remove_before_changing_profile')
    if(arg.key&&!/^[A-Za-z0-9_-]{32,128}$/.test(arg.key))throw of('invalid_pair_key')
    const {state}=await control('start',{gateway:true,config:{remote}})
-   if(state.endpoint!==remote)throw of('endpoint_changed')
    try{
-    if(arg.key)await control('save_key',{instance:state.instance,config:{key:arg.key}})
+    if(op==='install'&&state.endpoint!==remote)throw of('endpoint_changed')
+    if(op==='install'&&arg.key)await control('save_connection',{instance:state.instance,config:{remote,key:arg.key}})
     if(!state.supervised){
      await io.install(home,modelEnv)
-     await write('settings',{remote,home,modelEnv})
+     await write('settings',{home,modelEnv})
     }
     if(op==='install'&&arg.key)await control('enable',{instance:state.instance})
    }catch(e){
@@ -99,7 +98,8 @@ export function bridge(orca,io){
   }
   if(op==='save'){
    if(!/^[A-Za-z0-9_-]{32,128}$/.test(arg.key||''))throw of('invalid_pair_key')
-   await control('save_key',{instance:arg.instance,config:{key:arg.key}})
+   const remote=endpoint(arg.remote)
+   await control('save_connection',{instance:arg.instance,config:{remote,key:arg.key}})
    return result()
   }
   if(['enable','disable','probe'].includes(op)){

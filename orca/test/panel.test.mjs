@@ -28,3 +28,28 @@ for(const service of [false,true])test(`restart from the panel sends JSON-safe i
  assert.equal(elements.badge.textContent,'運行中',elements.note.textContent)
  assert.deepEqual(requests,[['status',{}],['stop',{service,instance:'active'}],['start',{service}]])
 })
+
+test('polling preserves the edited endpoint and last settled savings during a stream',async()=>{
+ const elements={},requests=[]
+ const document={getElementById:id=>elements[id]??={dataset:{},replaceChildren(){}},createElement:()=>({})}
+ let poll
+ const state={status:'running',endpoint:'https://old.invalid/v1/compress',instance:'active',streaming:1,waiting:0,savings:72.34}
+ const host={async call(_,{name,input}){
+  requests.push([name,structuredClone(input)])
+  if(name==='save')state.endpoint=input.remote
+  return {output:{ok:true,service:true,state}}
+ }}
+ runInNewContext(panel,{document,window:{orca:{host}},setInterval(fn){poll=fn},setTimeout,clearTimeout})
+ await setImmediate()
+ assert(!elements.url.readOnly)
+ assert.equal(elements.save.textContent,'應用並儲存')
+ const remote='https://new.invalid',key='A'.repeat(40)
+ elements.url.value=remote;elements.key.value=key
+ await poll()
+ assert.equal(elements.saving.textContent,'72.3%')
+ await elements.setup.onsubmit({preventDefault(){}})
+ assert.deepEqual(requests.at(-1),['save',{instance:'active',remote,key}])
+ assert.equal(elements.key.value,'')
+ state.savings=0;await poll();assert.equal(elements.saving.textContent,'0.0%')
+ delete state.savings;await poll();assert.equal(elements.saving.textContent,'—')
+})

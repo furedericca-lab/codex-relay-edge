@@ -9,7 +9,7 @@
 <header>
 <span class="eyebrow" id="platform">本機中繼</span>
 <h1>Codex Relay Edge</h1>
-<p>壓縮設定從下一個請求生效，不中斷目前的回覆。</p>
+<p>全局壓縮只影響已接入的對話，從下一個請求生效。預設接入方式見 README 第 3 步。</p>
 </header>
 <section aria-labelledby="connection">
 <div class="line"><h2 id="connection">連線狀態</h2><span id="badge" role="status">讀取中</span></div>
@@ -34,20 +34,21 @@
 </section>
 <section>
 <h2>連線設定</h2>
-<p id="resume" hidden>啟動程序後即可更換配對金鑰。</p>
+<p id="resume" hidden>啟動程序後即可更換網址與配對金鑰。</p>
 <form id="setup">
 <label for="url">RS 對端網址</label>
 <input id="url" type="url" required autocomplete="off" spellcheck="false" placeholder="https://your-rs.example">
+<small>更換網址請重新輸入配對金鑰。只使用可信任的 RS，後續請求會傳送模型憑證與對話內容。</small>
 <label for="key">配對金鑰</label>
 <input id="key" type="password" required pattern="[A-Za-z0-9_\-]{32,128}" autocomplete="new-password" spellcheck="false" placeholder="輸入配對金鑰">
-<small id="location">~/.orca/codex-relay-edge/realy.key</small>
+<small id="location">~/.orca/codex-relay-edge/config.json</small>
 <details id="profile"><summary>Codex 選用設定檔</summary>
 <label>模型金鑰環境變數名稱<input id="env" value="OPENAI_API_KEY"></label>
 <label>Codex 設定目錄（選填）<input id="home" placeholder="預設為使用者的 .codex"></label></details>
-<div class="buttons"><button id="save" class="primary" type="submit" disabled>驗證並儲存</button></div>
+<div class="buttons"><button id="save" class="primary" type="submit" disabled>應用並儲存</button></div>
 </form>
 <div id="manual" hidden><button id="openCodex">用專用設定檔開 Codex</button>
-<details><summary>本機程序</summary><p>移除專用設定會停止程序，但保留配對金鑰檔。</p>
+<details><summary>本機程序</summary><p>移除專用設定會停止程序，但保留連線設定檔。</p>
 <div class="buttons"><button id="remove">移除專用設定</button></div></details></div>
 </section>
 <section><div class="line"><h2>最近活動</h2><small>最多 48 筆</small></div><ol id="events"><li>尚無活動</li></ol></section>

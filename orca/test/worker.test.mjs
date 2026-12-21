@@ -17,7 +17,7 @@ function lab(){
  const io={supported:()=>true,home:s=>s||'local-home',binary:async install=>(binary||=!!install)?'binary':undefined,install:async()=>{},remove:async()=>{},removeBinary:async()=>{binary=false},
   control:async(_,{op,config,gateway})=>{
    if(op==='start'&&!active){assert(gateway);active={status:'running',endpoint:config.remote,instance:'a',mode:'direct'}}
-   if(op==='save_key'){if(config.key!==key)throw Error('pair_auth_failed');active.hasKey=true}
+   if(op==='save_connection'){if(config.key!==key)throw Error('pair_auth_failed');active.hasKey=true}
    if(op==='enable'||op==='disable')active.mode=op==='enable'?'compressed':'direct'
    if(op==='stop'){active=null;stopped++}
    return {ok:true,state:active||{status:'stopped'}}
@@ -31,14 +31,14 @@ test('one switch, no secrets in Orca, failed rotation preserves settings',async(
  assert(!JSON.stringify([x,[...l.db]]).includes(key))
  const b=l.newWorker()
  assert.equal((await b('disable')).state.mode,'direct')
- await assert.rejects(b('save',{key:'z'.repeat(32)}),/pair_auth_failed/)
+ await assert.rejects(b('save',{remote,key:'z'.repeat(32)}),/pair_auth_failed/)
  assert.equal((await b('enable')).state.mode,'compressed')
  await assert.rejects(b('install',{remote:'https://other.invalid'}),/endpoint_changed/)
  await b('stop');assert.equal((await b('start')).state.status,'running')
  assert.equal((await b('remove')).state.status,'not_installed')
  assert.equal(l.db.size,0)
 })
-test('legacy WSL metadata does not leak undefined settings into panel replies',async()=>{
+test('incomplete profile metadata does not leak undefined settings into panel replies',async()=>{
  const l=lab()
  l.db.set('settings',{revision:1})
  const result=await l.newWorker()('status')

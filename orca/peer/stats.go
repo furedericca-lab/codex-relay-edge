@@ -17,25 +17,26 @@ type live struct {
 	streaming bool
 }
 type State struct {
-	Supervised bool    `json:"supervised,omitempty"`
-	Mode       string  `json:"mode,omitempty"`
-	Endpoint   string  `json:"endpoint,omitempty"`
-	HasKey     bool    `json:"hasKey,omitempty"`
-	Raw        int64   `json:"raw"`
-	Direct     int64   `json:"direct"`
-	Status     string  `json:"status"`
-	Instance   string  `json:"instance,omitempty"`
-	Version    string  `json:"version,omitempty"`
-	Revision   int     `json:"revision,omitempty"`
-	Remote     string  `json:"remote"`
-	LastError  string  `json:"lastError,omitempty"`
-	Waiting    int     `json:"waiting"`
-	Streaming  int     `json:"streaming"`
-	Total      int64   `json:"total"`
-	Retry      int64   `json:"retry"`
-	Up         int64   `json:"up"`
-	Down       int64   `json:"down"`
-	Events     []Event `json:"events"`
+	Supervised bool     `json:"supervised,omitempty"`
+	Mode       string   `json:"mode,omitempty"`
+	Endpoint   string   `json:"endpoint,omitempty"`
+	HasKey     bool     `json:"hasKey,omitempty"`
+	Savings    *float64 `json:"savings,omitempty"`
+	Raw        int64    `json:"raw"`
+	Direct     int64    `json:"direct"`
+	Status     string   `json:"status"`
+	Instance   string   `json:"instance,omitempty"`
+	Version    string   `json:"version,omitempty"`
+	Revision   int      `json:"revision,omitempty"`
+	Remote     string   `json:"remote"`
+	LastError  string   `json:"lastError,omitempty"`
+	Waiting    int      `json:"waiting"`
+	Streaming  int      `json:"streaming"`
+	Total      int64    `json:"total"`
+	Retry      int64    `json:"retry"`
+	Up         int64    `json:"up"`
+	Down       int64    `json:"down"`
+	Events     []Event  `json:"events"`
 }
 type Stats struct {
 	sync.Mutex
@@ -102,6 +103,11 @@ func (x *Stats) end(id int64, k, why string) {
 		x.s.Waiting--
 	}
 	delete(x.cur, id)
+	// Publish only settled totals: in-flight stream bytes arrive before raw size.
+	if len(x.cur) == 0 && x.s.Raw > 0 {
+		pct := 100 * float64(x.s.Raw-x.s.Up-x.s.Down) / float64(x.s.Raw)
+		x.s.Savings = &pct
+	}
 	if k == "complete" {
 		k = "completed"
 	}

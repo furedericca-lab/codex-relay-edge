@@ -36,6 +36,25 @@ Run Orca Desktop **v1.4.291+** and a Codex CLI with named profiles in the same e
 2. In the right sidebar, open **Codex Relay Edge → 連線設定**. Enter the RS endpoint and the **pairing key** from Step 1. If you use a custom `CODEX_HOME` or model key variable, set it under **Codex 選用設定檔** first. Press **儲存並啟動** (save and start). Keep the **model API key** in Codex, not in this form.
 3. Run `codex --profile codex-relay` with the model key in `OPENAI_API_KEY` or your selected variable. Send a short message and check for **完成** in **最近活動**. **測試對端** only verifies pairing.
 
+## 3. Use the gateway by default (optional)
+
+**Profile only:** Keep using `codex --profile codex-relay` and skip this step.
+
+**Normal Orca / Codex launch:** Follow the steps below. Neither installation nor the compression switch edits your default provider.
+
+1. Verify a completed request in Step 2. [Set up automatic startup on Linux / WSL or Windows](orca/README.md#1-start-the-installed-gateway-with-your-user-session), or press **啟動程序** before using Codex after login.
+2. Back up `~/.codex/config.toml` (or `$CODEX_HOME/config.toml`). Find the top-level `model_provider`. For example, if it is `"OpenAI"`, edit the existing `[model_providers.OpenAI]` table. Only proceed if it uses the same RS host and Responses API. Update or add these fields without duplicating keys or changing authentication:
+
+   ```toml
+   base_url = "http://127.0.0.1:8792/v1/compress"
+   supports_websockets = false
+   ```
+
+   This is the **Codex local URL**, not the panel’s **RS endpoint**. If there is no matching provider, use the dedicated profile.
+3. Launch normally. For older conversations, wait for the reply to finish and reopen once or use `codex resume`. Send a message in each mode in the same conversation. Verify that **壓縮** and **普通** each increment under **運行負載**.
+
+**Undo:** Restore the original provider settings and reopen conversations before stopping the gateway. To disable compression only, use **壓縮關閉**. Stopping the gateway disconnects clients still using the local URL.
+
 ### Switch compression
 
 Read the current mode under **全局壓縮**. The button shows the **next action**. The green **運行中** and red **已停止** badges refer to the local process. Both modes keep the local gateway running at `http://127.0.0.1:8792/v1/compress`.
@@ -49,16 +68,16 @@ The switch affects **every conversation already using this gateway**. It does no
 
 The gateway remembers the last mode. After a reboot, press **啟動程序** unless you configured automatic startup. Use **壓縮關閉** to turn off compression; pressing **停止程序** twice stops the gateway and interrupts connected clients.
 
-### Change the pairing key
+### Change the RS endpoint or pairing key
 
-While the gateway is running, open **連線設定**, enter a new **配對金鑰** and press **驗證並儲存**. If verification fails, the previous key stays in use. The panel never displays the stored key.
+While running, open **連線設定**, edit **RS 對端網址** (leave unchanged for key rotation), re-enter **配對金鑰** and press **應用並儲存**. Use only a trusted HTTPS host: future requests in both modes send model credentials and conversation content there. Failed verification keeps the old connection. Successful changes apply to the next request and survive restart. The panel never displays the saved key.
 
 | Environment | Private plaintext file |
 | --- | --- |
-| Linux / WSL | `~/.orca/codex-relay-edge/realy.key` |
-| Windows | `%USERPROFILE%\.orca\codex-relay-edge\realy.key` |
+| Linux / WSL | `~/.orca/codex-relay-edge/config.json` |
+| Windows | `%USERPROFILE%\.orca\codex-relay-edge\config.json` |
 
-Keep the key file private and outside your project. See the [Orca guide](orca/README.md) for startup, recovery and removal.
+The file contains only the RS endpoint and pairing key (`endpoint` and `key`). Keep it private and outside your project. See the [Orca guide](orca/README.md) for startup, recovery and removal.
 
 ## WSL and headless terminals
 

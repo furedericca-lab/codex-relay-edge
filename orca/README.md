@@ -37,18 +37,20 @@ The green **運行中** and red **已停止** badges show whether the local proc
 
 Closing the panel does not stop the gateway. After a reboot, press **啟動程序** to restore the last saved mode unless you configured [automatic startup](#default-routing-and-startup).
 
-**運行負載** counts requests since the gateway started. **正文節省** compares original and transmitted body bytes across **both** modes. It excludes headers, TLS and other network overhead. It may show a dash while requests are active. Switching modes does not reset the counters.
+**運行負載** counts requests since the gateway started. **正文節省** compares original and transmitted body bytes across **both** modes. It excludes headers, TLS and other network overhead. During requests it keeps the last settled percentage, including after reopening the panel. A dash means no settled body totals yet. Switching modes does not reset the counters.
 
-### Save or replace a pairing key
+### Change the RS endpoint or pairing key
 
-While the gateway is running, open **連線設定**, enter the new key and press **驗證並儲存**. Use 32–128 ASCII letters, digits, hyphens or underscores. The gateway checks the new key against the configured RS endpoint before replacing the old file. A failed check leaves the previous key and mode intact. The panel never displays the stored value.
+While running, open **連線設定**. Edit **RS 對端網址** or leave it unchanged for a key rotation. Enter the pairing key again (32–128 ASCII letters, digits, hyphens or underscores) and press **應用並儲存**. Only use a trusted HTTPS host: subsequent requests in **both modes** send model credentials and conversation content there. The pairing probe uses the entered key, not the model API key. It does not verify model access.
 
-| Environment | Pairing key location |
+Failed verification leaves the saved pair and mode intact. Success switches the next request without interrupting active streams. The verified endpoint persists across restarts. The panel never displays the stored key.
+
+| Environment | Private connection file |
 | --- | --- |
-| Linux / WSL | `~/.orca/codex-relay-edge/realy.key` |
-| Windows | `%USERPROFILE%\.orca\codex-relay-edge\realy.key` |
+| Linux / WSL | `~/.orca/codex-relay-edge/config.json` |
+| Windows | `%USERPROFILE%\.orca\codex-relay-edge\config.json` |
 
-The desktop plugin stores **`realy.key`** as plaintext in your home directory. Keep the directory private and out of sync folders. Linux and WSL use directory mode `0700` and file mode `0600`; on Windows restrict access to your user profile. The same directory contains `endpoint` and `mode`.
+The desktop plugin stores **`config.json`** as plaintext in your home directory. Keep the directory private and out of sync folders. Linux and WSL use directory mode `0700` and file mode `0600`; on Windows restrict access to your user profile. The file contains only `endpoint` (HTTPS RS URL) and `key` (pairing key). The compression switch stays in `mode`. The gateway reads the connection only from `config.json` after setup. Missing or invalid credentials prevent normal startup.
 
 ## Default routing and startup
 
@@ -56,16 +58,16 @@ The plugin does not rewrite the default Codex configuration or create a login se
 
 ### 1. Start the installed gateway with your user session
 
-After the initial panel setup, wait for active replies to finish. Press **停止程序** twice before starting a supervisor. Use the installed binary, not another copy from the ZIP. Run it under the same user as Orca with `gateway --remote https://YOUR-RS-HOST` and the same RS host used for pairing. The gateway reads the saved key and mode. The panel can start and stop the enabled Linux user service shown below. Manage other supervisors, including Windows logon tasks, with their own tools.
+After the initial panel setup, wait for active replies to finish. Press **停止程序** twice before starting a supervisor. Use the installed binary, not another copy from the ZIP. Run it under the same user as Orca with `gateway`. The gateway reads the saved key and mode. The panel can start and stop the enabled Linux user service shown below. Manage other supervisors, including Windows logon tasks, with their own tools.
 
-**Linux / WSL:** On systems with a systemd user manager, create `~/.config/systemd/user/codex-relay-edge.service`. Replace the hostname and use `linux-arm64` instead of `linux-x64` on ARM64.
+**Linux / WSL:** On systems with a systemd user manager, create `~/.config/systemd/user/codex-relay-edge.service`. Use `linux-arm64` instead of `linux-x64` on ARM64.
 
 ```ini
 [Unit]
 Description=Codex Relay Edge local gateway
 
 [Service]
-ExecStart=%h/.local/share/codex-relay-edge/linux-x64/0.2.0/codex-relay-peer gateway --remote https://YOUR-RS-HOST
+ExecStart=%h/.local/share/codex-relay-edge/linux-x64/0.2.0/codex-relay-peer gateway
 Restart=always
 RestartSec=2
 UMask=0077
@@ -87,7 +89,7 @@ This starts with the user manager; it does not boot WSL. **停止程序** stops 
 **Windows:** For an optional per-user logon task, use these separate fields:
 
 - Program: `%LOCALAPPDATA%\CodexRelayEdge\windows-x64\0.2.0\codex-relay-peer.exe` (resolve the absolute path for the current account).
-- Arguments: `gateway --remote https://YOUR-RS-HOST`. Do not put the pairing key in the task.
+- Arguments: `gateway`. Do not put the pairing key in the task.
 
 ### 2. Point the default provider at the local gateway
 
@@ -112,8 +114,7 @@ Send a short message, switch modes, then send another in the **same conversation
 - **Port 8792 occupied:** Identify its owner before sending requests. Do not start a second peer or kill a process by guessed PID.
 - **Return to direct Codex access:** Restore the original provider URL and reopen affected sessions **before** stopping the gateway. If you only want to disable compression, use **壓縮關閉** instead.
 - **Orca unavailable:** For a panel-managed gateway, run the installed `codex-relay-peer stop` as the same user. For a supervised gateway, use the service manager.
-- **Remove the plugin:** For a supervised gateway, disable its user service or logon task first. Once the supervisor is stopped, or if you started the gateway from the panel, choose **本機程序 → 移除專用設定** twice to confirm. Remove the development folder in Orca. An edited profile and the pairing file are not automatically deleted.
-- **Change RS hosts:** The key is bound to its endpoint. Restore direct access and stop the gateway first. Remove the old panel settings and move the entire `.orca/codex-relay-edge` directory to a private backup. Enroll the new endpoint and key, then update any supervisor before reconnecting clients.
+- **Remove the plugin:** For a supervised gateway, disable its user service or logon task first. Once the supervisor is stopped, or if you started the gateway from the panel, choose **本機程序 → 移除專用設定** twice to confirm. Remove the development folder in Orca. An edited profile and the connection file are not automatically deleted.
 
 ## Headless CLI
 
@@ -125,7 +126,7 @@ Use this **instead of** the panel or supervised gateway. Extract the ZIP where C
 
 On Linux, use `chmod u+x codex-relay-peer` first if extraction removed execute permission. In PowerShell use `.\codex-relay-peer.exe run --remote https://YOUR-RS-HOST`.
 
-Enter the pairing key at the hidden prompt. Wait for **Ready**: the process has bound the port, verified pairing and created or matched the dedicated profile. It does not read or save the desktop key file. For noninteractive startup, use `--key-stdin` and pipe one key from a secret provider that closes the pipe. Never put a key in a command, URL, profile or log.
+Enter the pairing key at the hidden prompt. Wait for **Ready**: the process has bound the port, verified pairing and created or matched the dedicated profile. It does not read or save the desktop connection file. For noninteractive startup, use `--key-stdin` and pipe one key from a secret provider that closes the pipe. Never put a key in a command, URL, profile or log.
 
 In another terminal with the same OS, distribution and Codex home, run `codex --profile codex-relay`. Provide your model API key via `OPENAI_API_KEY`, or pass `--model-env NAME` to the peer to use another variable. A manually changed profile is not overwritten.
 

@@ -10,8 +10,7 @@ import (
 	"sync/atomic"
 )
 
-// Only the opt-in supervised gateway can change transport. Neither the panel
-// nor an HTTP client can supply a destination, file path or request to replay.
+// Only the local control channel can change the gateway destination.
 type gateway struct {
 	dir        string
 	supervised bool
@@ -33,7 +32,12 @@ func (g *gateway) update(r *Relay, nonce string, m Command) Answer {
 	defer g.changes.Unlock()
 	c, _ := r.snapshot()
 	switch m.Op {
-	case "save_key":
+	case "save_connection":
+		remote, err := cliEndpoint(m.Config.Remote)
+		if err != nil {
+			return bad("invalid_endpoint")
+		}
+		c.Remote = remote
 		if !keyRE.MatchString(m.Config.Key) {
 			return bad("invalid_pair_key")
 		}
@@ -43,7 +47,7 @@ func (g *gateway) update(r *Relay, nonce string, m Command) Answer {
 		if result := r.probe(context.Background(), c); result != "reachable" {
 			return bad(result)
 		}
-		if g.store("endpoint", c.Remote) != nil || g.store("realy.key", c.Key) != nil {
+		if g.saveConnection(c) != nil {
 			return bad("storage_failed")
 		}
 		if r.configure(c) != nil {

@@ -48,8 +48,8 @@ func getCmd(r io.Reader) (Command, error) {
 }
 func main() {
 	args := os.Args[1:]
-	if len(args) == 3 && args[0] == "gateway" && args[1] == "--remote" {
-		os.Exit(runGateway(args[2], true))
+	if len(args) == 1 && args[0] == "gateway" {
+		os.Exit(runGateway("", true))
 	}
 	if len(args) > 0 && args[0] == "run" {
 		os.Exit(runCLI(args[1:]))
@@ -154,7 +154,7 @@ func serveRelay(r *Relay) int {
 					r.recordRemote(c.Revision, s)
 					a = view(r, nonce)
 					a.Probe = s
-				case "enable", "disable", "save_key":
+				case "enable", "disable", "save_connection":
 					if r.gateway != nil {
 						a = r.gateway.update(r, nonce, m)
 					}
@@ -214,12 +214,12 @@ var identRE = regexp.MustCompile("^[a-f0-9]{32}$")
 
 func control(m Command) Answer {
 	switch m.Op {
-	case "start", "apply", "status", "probe", "stop", "enable", "disable", "save_key":
+	case "start", "apply", "status", "probe", "stop", "enable", "disable", "save_connection":
 	default:
 		return bad("unknown_operation")
 	}
 	if m.Op == "start" && m.Gateway {
-		if _, e := cliEndpoint(m.Config.Remote); e != nil {
+		if _, e := cliEndpoint(m.Config.Remote); m.Config.Remote != "" && e != nil {
 			return bad("invalid_endpoint")
 		}
 	} else if (m.Op == "start" || m.Op == "apply") && !m.Config.valid() {

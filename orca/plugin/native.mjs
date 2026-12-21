@@ -30,7 +30,8 @@ export async function userGateway(exe,state){
   const output=await systemctl('show','-p','FragmentPath,UnitFileState,ExecStart,MainPID,NeedDaemonReload,DropInPaths')
   const props=Object.fromEntries(output.trim().split('\n').map(line=>[line.split('=')[0],line.slice(line.indexOf('=')+1)]))
   if(props.FragmentPath!==file||props.UnitFileState!=='enabled'||props.NeedDaemonReload!=='no'||props.DropInPaths)return null
-  if(!props.ExecStart?.startsWith('{ path='+exe+' ; argv[]='+exe+' gateway --remote https://'))return null
+  const command='{ path='+exe+' ; argv[]='+exe+' gateway'
+  if(!props.ExecStart?.startsWith(command+' ;'))return null
   if(state.supervised){
    if(await readlink('/proc/'+props.MainPID+'/exe')!==exe)return null
   }else if(props.MainPID!=='0')return null

@@ -39,6 +39,5 @@ li{padding:3px 0;overflow-wrap:anywhere}
 [hidden]{display:none!important}
 #note[data-error=true]{color:light-dark(#ae2a21,#ff9992)}
 #location{display:block;overflow-wrap:anywhere;margin-top:5px}
-input:read-only{border:0;padding:0;opacity:.85}
 #events{font-variant-numeric:tabular-nums}
 #manual{margin-top:10px}

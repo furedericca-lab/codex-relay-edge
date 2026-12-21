@@ -36,6 +36,25 @@ Codex Relay Edge 壓縮電腦與 Codex Proxy RS 之間的請求與串流回應�
 2. 在右側欄開啟 **Codex Relay Edge → 連線設定**，填入第 1 步的 **RS 對端網址**和**配對金鑰**。若使用自訂的 `CODEX_HOME` 或模型金鑰環境變數，請先在 **Codex 選用設定檔** 填寫，再按 **儲存並啟動**。**模型 API 金鑰**留在 Codex，不要貼到面板。
 3. 在啟動環境的 `OPENAI_API_KEY` 或指定的環境變數中提供模型金鑰，執行 `codex --profile codex-relay`。傳送一則短訊息，確認 **最近活動** 出現 **完成**。**測試對端**只驗證配對。
 
+## 3. 設定全局接入（選用）
+
+**只用專用設定檔**：每次執行 `codex --profile codex-relay`，不必修改預設設定。
+
+**照常開啟 Orca / Codex 就使用中繼**：請完成以下步驟。安裝插件或按「壓縮開啟」都不會自動改寫 Codex 設定。
+
+1. 確認「運行中」且第 2 步的請求已完成。建議先[設定 Linux / WSL 或 Windows 自動啟動](orca/README.md#1-start-the-installed-gateway-with-your-user-session)。沒有自動啟動時，每次登入要先按「啟動程序」。
+2. 備份 Codex 實際使用的 `config.toml`（預設為 `~/.codex/config.toml`，自訂目錄為 `$CODEX_HOME/config.toml`）。查看頂層的 `model_provider`。例如值為 `"OpenAI"`，就找到既有的 `[model_providers.OpenAI]`。確認它使用同一台 RS 的 Responses API，再修改或補上以下兩行，不要重複新增欄位或更動金鑰：
+
+   ```toml
+   base_url = "http://127.0.0.1:8792/v1/compress"
+   supports_websockets = false
+   ```
+
+   這是 **Codex 的本機入口**，不是面板的 **RS 對端網址**。找不到相符的提供者時，請先使用專用設定檔。
+3. 照常開啟新對話。舊對話等回覆結束後重新開啟一次，或執行 `codex resume`。在同一對話切換壓縮，兩種模式各傳一則訊息，確認「運行負載」的「壓縮」與「普通」計數分別增加。
+
+**撤銷全局接入**：先還原上述設定並重新開啟對話，再停止程序。只想關閉壓縮請按「壓縮關閉」；停止程序會讓仍使用本機入口的對話無法連線。
+
 ### 切換全局壓縮
 
 壓縮按鈕顯示**下一個動作**，目前模式顯示在「全局壓縮」。綠色「運行中」與紅色「已停止」表示本機程序狀態。兩種模式都會保留本機入口 `http://127.0.0.1:8792/v1/compress`。
@@ -49,16 +68,16 @@ Codex Relay Edge 壓縮電腦與 Codex Proxy RS 之間的請求與串流回應�
 
 本機入口會記住上次選擇的模式。若未設定自動啟動，重新開機後請按 **啟動程序**。若只想取消壓縮，請按 **壓縮關閉**。連按兩次 **停止程序** 會中斷已接入的對話。
 
-### 更換配對金鑰
+### 更換 RS 對端網址或配對金鑰
 
-本機入口運行時，在 **連線設定** 輸入新的**配對金鑰**，按 **驗證並儲存**。驗證失敗時繼續使用舊金鑰。面板不會顯示已儲存的金鑰。
+程序運行時，在 **連線設定** 修改 **RS 對端網址**（只換金鑰則保留原網址），重新輸入 **配對金鑰**，按 **應用並儲存**。只填入可信任的 HTTPS 網址：兩種模式下的新請求都會將模型憑證與對話內容送到該主機。驗證失敗時保留原連線；成功後從下一個請求生效，重啟後仍會沿用。面板不顯示已儲存的金鑰。
 
 | 環境 | 本機明文檔案 |
 | --- | --- |
-| Linux／WSL | `~/.orca/codex-relay-edge/realy.key` |
-| Windows | `%USERPROFILE%\.orca\codex-relay-edge\realy.key` |
+| Linux／WSL | `~/.orca/codex-relay-edge/config.json` |
+| Windows | `%USERPROFILE%\.orca\codex-relay-edge\config.json` |
 
-請限制檔案存取權限，不要把金鑰放進專案。啟動、還原及移除方式見 [Orca 操作指南](orca/README.md)。
+檔案只包含 RS 對端網址（`endpoint`）與配對金鑰（`key`）。請限制檔案存取權限，不要把金鑰放進專案。啟動、還原及移除方式見 [Orca 操作指南](orca/README.md)。
 
 ## WSL 與無桌面終端
 
