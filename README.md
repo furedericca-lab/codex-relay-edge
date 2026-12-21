@@ -2,20 +2,20 @@
 
 **English** · [Traditional Chinese](README.zh.md)
 
-Compress Codex traffic between your computer and your Codex Proxy RS server. Install the **RS plugin on the server** and the **Orca plugin on your computer**. If the server plugin is already enabled, skip to [Step 2](#2-install-the-orca-plugin-on-your-computer). For Codex in WSL or a terminal without Orca Desktop, use the [same-environment CLI](orca/README.md#headless-cli). It is in the source tree; the 0.2 release ZIPs below do not contain the `run` command.
+Compress Codex traffic between your computer and your Codex Proxy RS server. Install the **RS plugin on the server** and the **Orca plugin on your computer**. If the server plugin is already enabled, skip to [Step 2](#2-install-the-orca-plugin-on-your-computer). For Codex in WSL or a terminal without Orca Desktop, use the [same-environment CLI](https://github.com/furedericca-lab/codex-relay-edge/blob/main/orca/README.md#headless-cli). The Orca 0.1.1 ZIPs below include the `run` command.
 
 ## Download
 
-Choose the prebuilt packages from [Release 0.2](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/0.2). The RS plugin is **0.2.0** and the Orca plugin is **0.1.0**.
+Choose the prebuilt packages from [Release Orca 0.1.1](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.1.1). The RS plugin is **0.2.0** and the Orca plugin is **0.1.1**. If RS 0.2.0 is already running, you only need the Orca ZIP.
 
 | Install on | Platform | Package | Checksum |
 | --- | --- | --- | --- |
-| RS server | Linux x64 | [Download TAR.GZ](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz.sha256) |
-| Orca desktop | Windows x64 | [Download ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-orca-0.1.0-windows-x64.zip) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-orca-0.1.0-windows-x64.zip.sha256) |
-| Orca desktop | Linux x64 | [Download ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-orca-0.1.0-linux-x64.zip) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-orca-0.1.0-linux-x64.zip.sha256) |
-| Orca desktop | Linux ARM64 | [Download ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-orca-0.1.0-linux-arm64.zip) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-orca-0.1.0-linux-arm64.zip.sha256) |
+| RS server | Linux x64 | [Download TAR.GZ](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.1.1/codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.1.1/codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz.sha256) |
+| Orca / relay CLI | Windows x64 | [Download ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.1.1/codex-relay-edge-orca-0.1.1-windows-x64.zip) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.1.1/codex-relay-edge-orca-0.1.1-windows-x64.zip.sha256) |
+| Orca / relay CLI | Linux x64 | [Download ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.1.1/codex-relay-edge-orca-0.1.1-linux-x64.zip) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.1.1/codex-relay-edge-orca-0.1.1-linux-x64.zip.sha256) |
+| Orca / relay CLI | Linux ARM64 | [Download ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.1.1/codex-relay-edge-orca-0.1.1-linux-arm64.zip) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.1.1/codex-relay-edge-orca-0.1.1-linux-arm64.zip.sha256) |
 
-Choose the named files under **Assets**. GitHub’s **Source code** archives do not contain the installable plugins. On Linux, save the package and its checksum in the same folder and run `sha256sum -c codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz.sha256` for the RS package (use your ZIP’s `.sha256` filename for Orca). On Windows, use PowerShell’s `Get-FileHash .\codex-relay-edge-orca-0.1.0-windows-x64.zip -Algorithm SHA256` and compare the hash with the matching checksum file.
+Choose the named files under **Assets**. GitHub’s **Source code** archives do not contain the installable plugins. On Linux, save the package and its checksum in the same folder and run `sha256sum -c codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz.sha256` for the RS package (use your ZIP’s `.sha256` filename for Orca). On Windows, use PowerShell’s `Get-FileHash .\codex-relay-edge-orca-0.1.1-windows-x64.zip -Algorithm SHA256` and compare the hash with the matching checksum file.
 
 ## Relay behavior
 
@@ -49,7 +49,7 @@ Requires Codex Proxy RS **v3.68.0-rc.1 or later compatible stable releases**, on
 
 ## 2. Install the Orca plugin on your computer
 
-Requires **Orca Desktop v1.4.291+** and a native Codex CLI that supports standalone named profiles. On Linux, use a desktop session with its system keyring unlocked. This desktop panel starts Codex in native workspaces only. A WSL distribution runs its own Linux peer via the [headless CLI](orca/README.md#headless-cli); it does not connect through Windows Orca. macOS is outside the project’s platform targets.
+Requires **Orca Desktop v1.4.291+** and a native Codex CLI that supports standalone named profiles. On Linux, use a desktop session with its system keyring unlocked. This desktop panel starts Codex in native workspaces only. A WSL distribution runs its own Linux peer via the [headless CLI](https://github.com/furedericca-lab/codex-relay-edge/blob/main/orca/README.md#headless-cli); it does not connect through Windows Orca. macOS is outside the project’s platform targets.
 
 1. Extract the ZIP for your OS and keep the extracted **`codex-relay-edge`** folder somewhere permanent. In Orca, go to **Settings → Plugins → Development folders…**, add that folder (the one containing `orca-plugin.json`), then enable the plugin.
 2. Open **Codex Relay Edge** in the right sidebar. Enter the RS HTTPS endpoint and the matching **pair key**. Before installing, expand **Optional Codex profile** if you need to use a custom model-key environment variable **name** or an existing custom `CODEX_HOME` (use its absolute path).
@@ -68,7 +68,7 @@ Requires **Orca Desktop v1.4.291+** and a native Codex CLI that supports standal
 
 ## WSL and headless terminals
 
-From `orca/peer` in this source checkout, run `go build -o codex-relay-peer .`, then `./codex-relay-peer run --remote https://YOUR-RS-HOST`. Enter the pairing key at the hidden prompt. When it prints **Ready**, open a second terminal in the same OS or WSL distribution and run `codex --profile codex-relay` with your usual model API key. Ctrl+C in the first terminal stops the relay. The [CLI guide](orca/README.md#headless-cli) covers PowerShell, noninteractive startup and removal.
+Download the matching 0.1.1 ZIP above. For WSL, use the Linux ZIP for your distribution’s architecture, not the Windows ZIP. Extract it in the same environment where Codex runs, enter `codex-relay-edge/bin`, and run `./codex-relay-peer run --remote https://YOUR-RS-HOST`. If extraction removed executable permission, run `chmod u+x codex-relay-peer` first. Enter the pairing key at the hidden prompt. When it prints **Ready**, open a second terminal in the same OS or WSL distribution and run `codex --profile codex-relay` with your usual model API key. Ctrl+C in the first terminal stops the relay. The [CLI guide](https://github.com/furedericca-lab/codex-relay-edge/blob/main/orca/README.md#headless-cli) covers PowerShell, noninteractive startup and removal.
 
 ## Build from source (optional)
 
@@ -85,4 +85,4 @@ RS_SRC=/tmp/rs-release ./scripts/package.sh
 python3 orca/package.py --target linux-x64
 ```
 
-Packages and checksums are written to `dist/`. To publish, maintainers can run [Release RS and Orca](https://github.com/furedericca-lab/codex-relay-edge/actions/workflows/release.yml) manually on `main`, using a tag that matches the RS version (`0.2` for RS `0.2.0`). Both builds must pass before the workflow publishes a pre-release. Uncheck **Publish to GitHub Releases** for a build-only run.
+Packages and checksums are written to `dist/`. To publish, maintainers can run [Release RS and Orca](https://github.com/furedericca-lab/codex-relay-edge/actions/workflows/release.yml) manually on `main`, using a numeric tag for the RS version (`0.2` for RS `0.2.0`) or an `orca-` tag for the Orca version (for example, `orca-0.1.1`). Both builds must pass before publication. Releases are stable by default; select **Pre-release** only when needed. Uncheck **Publish to GitHub Releases** for a build-only run.
