@@ -49,6 +49,7 @@ def main():
         elif raw[:6]!=b"\x7fELF\x02\x01" or int.from_bytes(raw[18:20],"little")!={"x64":62,"arm64":183}[arch]:
             raise RuntimeError("Not a matching Linux ELF")
         (stage/"bundle.json").write_text(json.dumps({"sha256":hashlib.sha256(raw).hexdigest(),"version":VERSION,"target":a.target})+"\n")
+        shutil.copyfile(ROOT.parent / "LICENSE", stage / "LICENSE")
         (stage/"licenses").mkdir()
         shutil.copyfile(Path(run("env","GOROOT"))/"LICENSE",stage/"licenses"/"Go.txt")
         for m in MODS:
