@@ -2,22 +2,22 @@
 
 **English** · [Traditional Chinese](README.zh.md)
 
-**RS 0.2.5 · Orca 0.2.5 source**
+**RS 0.2.5 · Orca 0.2.5**
 
 Codex Relay Edge compresses Codex requests and streamed responses between your computer and Codex Proxy RS. Switch compression on or off in Orca without interrupting a reply. If the RS plugin is already enabled, [start with the client](#2-install-the-orca-plugin-on-your-computer).
 
 ## Packages
 
-**Download [RS and Orca 0.2.4](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.4).** These are the published 0.2.4 packages. Same-URL protected pairing requires 0.2.5 on both ends; use the [release list](https://github.com/furedericca-lab/codex-relay-edge/releases) or build the 0.2.5 source. The Orca ZIP includes the desktop panel and the [headless CLI](#wsl-and-headless-terminals). In WSL, use the Linux ZIP for your distribution's architecture.
+**Download [RS and Orca 0.2.5](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.5).** No build is required. Same-URL inner encryption requires 0.2.5 on both ends. The Orca ZIP includes the desktop panel and the [headless CLI](#wsl-and-headless-terminals). In WSL, use the Linux ZIP for your distribution's architecture.
 
 | Install on | Platform | Package |
 | --- | --- | --- |
-| RS server | Linux x64 | [codex-relay-edge-0.2.4-x86_64-unknown-linux-gnu.tar.gz](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.4/codex-relay-edge-0.2.4-x86_64-unknown-linux-gnu.tar.gz) |
-| Orca / CLI | Windows x64 | [codex-relay-edge-orca-0.2.4-windows-x64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.4/codex-relay-edge-orca-0.2.4-windows-x64.zip) |
-| Orca / CLI | Linux x64 | [codex-relay-edge-orca-0.2.4-linux-x64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.4/codex-relay-edge-orca-0.2.4-linux-x64.zip) |
-| Orca / CLI | Linux ARM64 | [codex-relay-edge-orca-0.2.4-linux-arm64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.4/codex-relay-edge-orca-0.2.4-linux-arm64.zip) |
+| RS server | Linux x64 | [codex-relay-edge-0.2.5-x86_64-unknown-linux-gnu.tar.gz](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.5/codex-relay-edge-0.2.5-x86_64-unknown-linux-gnu.tar.gz) |
+| Orca / CLI | Windows x64 | [codex-relay-edge-orca-0.2.5-windows-x64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.5/codex-relay-edge-orca-0.2.5-windows-x64.zip) |
+| Orca / CLI | Linux x64 | [codex-relay-edge-orca-0.2.5-linux-x64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.5/codex-relay-edge-orca-0.2.5-linux-x64.zip) |
+| Orca / CLI | Linux ARM64 | [codex-relay-edge-orca-0.2.5-linux-arm64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.5/codex-relay-edge-orca-0.2.5-linux-arm64.zip) |
 
-Download the matching `.sha256` from the same release. For the published Linux x64 client, run `sha256sum -c codex-relay-edge-orca-0.2.4-linux-x64.zip.sha256`. On Windows, run `Get-FileHash .\codex-relay-edge-orca-0.2.4-windows-x64.zip -Algorithm SHA256` and compare the digest. For a source build, use its generated checksum.
+Download the matching `.sha256` from the same release. For the published Linux x64 client, run `sha256sum -c codex-relay-edge-orca-0.2.5-linux-x64.zip.sha256`. On Windows, run `Get-FileHash .\codex-relay-edge-orca-0.2.5-windows-x64.zip -Algorithm SHA256` and compare the digest. For a source build, use its generated checksum.
 
 ## 1. Install the RS plugin on your server
 
@@ -45,7 +45,7 @@ For 0.2.5 and later, encrypted pairing uses the same HTTPS URL and port. A TLS-t
    The instance ID is the plugin configuration ID (visible in the **Relay protection** page URL after `/plugins/`). If you already configured an `inner-state-dir`, pass its absolute path as the final argument. The command displays the existing or newly stored `cre3.` key in the terminal; rerunning it does not rotate a key. Keep it private. Do not enter it in the RS web admin or send it through a channel you do not trust.
 2. Select **Standard** or **Forward Secrecy** in **Plugins → Codex Relay Edge → Settings**. The server will keep the current tier if the necessary pairing identity has not been provisioned.
 3. In Orca 0.2.5, keep the URL and replace the value in the existing **Pairing Key** box with the `cre3.` value. Click **Enable encrypted connection** once per device. The saved key uses the system vault. No additional URL, key field, DNS record, or listening port is needed.
-4. Confirm a completed encrypted request. Clients that use only the old key work while RS is **Off** and cannot send model requests while protection is required. Once the new key exists, its protected modes do not accept enrollment through the old separate origin. To roll back, set RS to **Off** and restore the old relay key in Orca 0.2.5. Verify a request and stop the gateway before restoring the previous packages. Keep the private state for a future upgrade.
+4. Send a short request and check that Orca shows the selected inner encryption tier. Clients still using the old relay key can continue in **Off**. To roll back, set RS to **Off**, restore the original `relay-key` in Orca, and verify a request. Stop the local gateway before restoring the old packages. Keep the private state.
 
 | RS policy | Behavior |
 | --- | --- |
@@ -60,7 +60,7 @@ A request already sent cannot be recalled by changing the server policy. When sw
 Run Orca Desktop **v1.4.291+** and a Codex CLI with named profiles in the same environment. For WSL, run Linux Orca and Codex in the same distribution. The panel uses Traditional Chinese; this guide gives the controls in English.
 
 1. Download the [Orca ZIP for your platform](#packages) and extract it to a permanent location. In **Settings → Plugins → Development folders…**, add the folder containing `orca-plugin.json`, review the permissions and enable the plugin.
-2. In the right sidebar, open **Codex Relay Edge → Connection Settings**. Enter the RS endpoint and the **pairing key** from Step 1. If you use a custom `CODEX_HOME` or model key variable, set it under **Codex Profile** first. Press **Save and Start**. Keep the **model API key** in Codex, not in this form.
+2. In **Codex Relay Edge → Connection Settings**, enter the RS endpoint. In **Pairing Key**, use the existing `relay-key` for **Off**, or the `cre3.` key from [the server setup](#optional-protect-traffic-inside-https) for inner encryption. If needed, set a custom `CODEX_HOME` or model key variable under **Codex Profile**. Press **Save and Start**. Keep the model API key in Codex.
 3. If the verified RS policy requires encryption, select **Enable encrypted connection** once on this device. With encryption off, no activation is required.
 4. Run `codex --profile codex-relay` with the model key in `OPENAI_API_KEY` or your selected variable. Send a short message and check for **Completed** in **Recent Activity**. **Test Endpoint** only verifies pairing.
 
@@ -90,7 +90,7 @@ Read the current mode under **Global Compression**. The button shows the **next 
 | Button | What the next request uses |
 | --- | --- |
 | **Enable Compression** | Compressed HTTPS to RS `/v1/compress/…`. |
-| **Disable Compression** | When RS encryption is off or using an explicitly trusted legacy setup, use ordinary HTTPS to `/v1/…` without the relay credential. Unavailable when RS requires encryption. |
+| **Disable Compression** | When RS encryption is off, use ordinary HTTPS to `/v1/…` without the relay credential. Unavailable when RS requires encryption. |
 
 The switch affects **every conversation already using this gateway**. RS-required encryption takes precedence, so a saved direct preference cannot bypass it. It does not interrupt a reply in progress. Installing the plugin alone does not change your default provider. To use your usual Codex launch, [configure startup and the default provider](orca/README.md#default-routing-and-startup). Resume previously direct conversations once after that change.
 

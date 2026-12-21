@@ -2,11 +2,11 @@
 
 [English overview](../README.md) · [Chinese overview](../README.zh.md) · [Build the ZIP](#build-and-verification)
 
-Download the [Orca 0.2.4 ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.4) for your platform. Use the matching RS and Orca versions; install 0.2.5 on both ends for protection on one URL. One local gateway serves all connected conversations:
+Download the [Orca 0.2.5 ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.5) for your platform. One local gateway serves all connected conversations.
 
 Same-URL encrypted pairing requires RS and Orca 0.2.5. Keep the saved RS URL. If RS is **Off**, the old relay key follows the existing flow. For Standard or Forward Secrecy on the same URL, replace the value in the existing **Pairing Key** box with the `cre3.` key from the [trusted server setup](../README.md#optional-protect-traffic-inside-https). Choose **Enable encrypted connection** once. Pairing does not enable startup at login.
 
-The new pairing key and the legacy high-tier credential are stored in Windows Credential Manager or Linux Secret Service. The gateway can reconnect after restart without another click once the vault is available.
+The `cre3.` pairing key is stored in Windows Credential Manager or Linux Secret Service. The gateway can reconnect after restart without another click once the vault is available.
 
 | Setup | How to start Codex | What the panel controls |
 | --- | --- | --- |
@@ -20,9 +20,9 @@ Use only one process on `127.0.0.1:8792`. Run Orca, the gateway and Codex in the
 
 The panel uses Traditional Chinese. Control names below are English translations.
 
-1. Use Orca Desktop **v1.4.291+**, a Codex CLI with named profile support and a configured [RS plugin](../README.md#1-install-the-rs-plugin-on-your-server). Download the [Orca 0.2.4 ZIP for your platform](../README.md#packages) and extract it to a permanent location.
+1. Use Orca Desktop **v1.4.291+**, a Codex CLI with named profile support and a configured [RS plugin](../README.md#1-install-the-rs-plugin-on-your-server). Download the [Orca 0.2.5 ZIP for your platform](../README.md#packages) and extract it to a permanent location.
 2. Open **Settings → Plugins → Development folders…**, add the extracted folder containing `orca-plugin.json`, review the worker permissions and enable the plugin. Do not load the unbuilt `orca/plugin` directory.
-3. In the right sidebar, open **Codex Relay Edge → Connection Settings**. Enter your **RS Endpoint** (`https://YOUR-RS-HOST` or `https://YOUR-RS-HOST/v1/compress`) and **Pairing Key** (the RS plugin’s `relay-key`). Do not enter your model API key.
+3. In **Codex Relay Edge → Connection Settings**, enter your **RS Endpoint** (`https://YOUR-RS-HOST` or `https://YOUR-RS-HOST/v1/compress`). In **Pairing Key**, use the RS plugin's `relay-key` for **Off**, or the `cre3.` key from [the server setup](../README.md#optional-protect-traffic-inside-https) for inner encryption. Do not enter your model API key.
 4. If needed, expand **Codex Profile** before the first start. Enter the **name** of your model key environment variable (default `OPENAI_API_KEY`) and your absolute `CODEX_HOME` if nonstandard. Press **Save and Start**. The panel creates `codex-relay.config.toml` in that home without replacing an edited profile.
 5. If the verified RS policy requires encryption, select **Enable encrypted connection** once. No activation is needed when it is off.
 6. With your model API key available in the launch environment, choose **Open Codex with Dedicated Profile** in a local workspace or run `codex --profile codex-relay`. Send a short message. **Test Endpoint** checks the pairing key only; a streamed answer and **Completed** in **Recent Activity** verify the model request.
@@ -35,7 +35,7 @@ The **Global Compression** row describes the current mode. The compression butto
 
 | Current status | Button | Result for subsequent requests |
 | --- | --- | --- |
-| **On · Compressed** | **Disable Compression** | Ordinary HTTPS to `/v1/…` without relay credentials, only when encryption is off or using an explicitly trusted legacy setup. |
+| **On · Compressed** | **Disable Compression** | Ordinary HTTPS to `/v1/…` without relay credentials, only when RS encryption is off. |
 | **Off · Ordinary HTTPS** | **Enable Compression** | Verify pairing, then compress requests and responses over `/v1/compress/…`. |
 
 All conversations using the local gateway share the setting. If RS requires encryption, direct mode is unavailable; a previously saved direct preference cannot bypass the protected relay. A request already in progress finishes on its original route. Switching does not replay it, restart Codex or erase history. **Disable Compression** leaves the listener running.
@@ -48,7 +48,7 @@ Closing the panel does not stop the gateway. After a reboot, press **Start Proce
 
 ### Change the RS endpoint or pairing key
 
-While running, open **Connection Settings**. Edit **RS Endpoint** or leave it unchanged for a key rotation. Enter the pairing key again (32–128 ASCII letters, digits, hyphens or underscores) and press **Apply and Save**. Only use a trusted HTTPS host: subsequent requests in **both modes** send model credentials and conversation content there. The pairing probe uses the entered key, not the model API key. It does not verify model access.
+While running, open **Connection Settings**. Update **RS Endpoint** or keep the saved URL if you only want to replace the key. In **Pairing Key**, enter the existing `relay-key` for **Off** or the `cre3.` key from the trusted RS terminal for inner encryption, then press **Apply and Save**. **Test Endpoint** checks the configured connection, not model access.
 
 Failed verification leaves the saved pair and mode intact. Success switches the next request without interrupting active streams. The verified endpoint persists across restarts. The panel never displays the stored key.
 
@@ -125,7 +125,7 @@ With RS encryption off, send a short message, switch modes, then send another in
 
 ## Headless CLI
 
-Use this **instead of** the panel or supervised gateway, only with RS encryption off or on a trusted legacy RS. The foreground CLI does not enroll or track inner encryption. Extract the ZIP where Codex runs. For WSL, use the Linux ZIP for that distribution. From `codex-relay-edge/bin`, run:
+Use this **instead of** the panel or supervised gateway, only with RS encryption off. The foreground CLI does not enroll or track inner encryption. Extract the ZIP where Codex runs. For WSL, use the Linux ZIP for that distribution. From `codex-relay-edge/bin`, run:
 
 ```sh
 ./codex-relay-peer run --remote https://YOUR-RS-HOST
@@ -166,7 +166,7 @@ For a disposable native Windows test user with the port unused and no installed 
 
 The peer speaks the public `zstd-r1` protocol (including request-prefix reuse, negotiated dictionaries, a single signalled cache-miss retry and byte-exact SSE). The client does not change the RS server’s 64 ms/96 KiB flush policy.
 
-For verified Off, the gateway rechecks the pinned policy origin before every plaintext or compressed dispatch without inner encryption. This includes ordinary direct mode. Protected requests keep their verified lease, refreshed before expiry, and do not add a control round trip on a healthy warm lane. A cached Off status cannot authorize a subsequent request. The foreground `run` command does not enroll or track this policy; use the Orca gateway for protected traffic.
+For Off verified with a `cre3.` key, the gateway rechecks the authenticated RS policy at the configured URL before every plaintext or compressed dispatch without inner encryption. This includes ordinary direct mode. Protected requests keep their verified lease, refreshed before expiry, and do not add a control round trip on a healthy warm lane. A cached Off status cannot authorize a subsequent request. The foreground `run` command does not enroll or track this policy; use the Orca gateway for protected traffic.
 
 The control channel is same-user only (Windows named pipe; Linux 0700 runtime directory/0600 Unix socket); credentials are transferred to the verified peer in memory. Windows requires an independent process outside the GUI job. In a Linux desktop app unit the launcher uses a temporary user scope or fails closed; the plugin does not install a login service.
 
