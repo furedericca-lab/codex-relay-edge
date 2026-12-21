@@ -13,7 +13,7 @@ Choose the prebuilt packages from [Release 0.2](https://github.com/furedericca-l
 | Orca desktop | Linux x64 | [Download ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-orca-0.1.0-linux-x64.zip) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-orca-0.1.0-linux-x64.zip.sha256) |
 | Orca desktop | Linux ARM64 | [Download ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-orca-0.1.0-linux-arm64.zip) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-orca-0.1.0-linux-arm64.zip.sha256) |
 
-Choose the named files under **Assets**. GitHub’s **Source code** archives do not contain the installable plugins. On Linux, save the package and its checksum in the same folder and run `sha256sum -c <filename>.sha256`. On Windows, use PowerShell’s `Get-FileHash .\<filename>.zip -Algorithm SHA256` and compare the hash with the matching checksum file.
+Choose the named files under **Assets**. GitHub’s **Source code** archives do not contain the installable plugins. On Linux, save the package and its checksum in the same folder and run `sha256sum -c codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz.sha256` for the RS package (use your ZIP’s `.sha256` filename for Orca). On Windows, use PowerShell’s `Get-FileHash .\codex-relay-edge-orca-0.1.0-windows-x64.zip -Algorithm SHA256` and compare the hash with the matching checksum file.
 
 ## 1. Install the RS plugin on your server
 
@@ -29,8 +29,8 @@ Requires Codex Proxy RS **v3.68.0-rc.1 or later compatible stable releases**, on
 Requires **Orca Desktop v1.4.291+** and a native Codex CLI that supports standalone named profiles. On Linux, use a desktop session with its system keyring unlocked. macOS, WSL and remote SSH workspaces are outside this release’s scope.
 
 1. Extract the ZIP for your OS and keep the extracted **`codex-relay-edge`** folder somewhere permanent. In Orca, go to **Settings → Plugins → Development folders…**, add that folder (the one containing `orca-plugin.json`), then enable the plugin.
-2. Open **Codex Relay Edge** in the right sidebar. Enter the RS HTTPS endpoint and the matching **pair key**. Press **安裝並連線**, then **測試對端**.
-3. Keep your **model API key** in Codex’s launch environment (`OPENAI_API_KEY` by default), separate from the pair key. Under **Codex 選用設定檔**, you can enter a different environment variable **name** or the absolute path to your existing custom `CODEX_HOME` before first install. Do not paste the model key into the panel.
+2. Open **Codex Relay Edge** in the right sidebar. Enter the RS HTTPS endpoint and the matching **pair key**. Before installing, expand **Codex 選用設定檔** if you need to use a custom model-key environment variable **name** or an existing custom `CODEX_HOME` (use its absolute path).
+3. Keep your **model API key** in Codex’s launch environment (`OPENAI_API_KEY` by default). Do not paste it into the panel. Press **安裝並連線**, then **測試對端**.
 4. Choose a native local workspace and click **用中繼開 Codex**, or launch it in a native terminal:
 
    ```sh
