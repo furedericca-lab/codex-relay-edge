@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag matching the RS version, e.g. 0.2 for 0.2.0'
+        description: 'Numeric RS tag (e.g. 0.2) or Orca tag (e.g. orca-0.1.1)'
         required: true
         type: string
       publish:
@@ -44,20 +44,36 @@ jobs:
         run: |
           set -euo pipefail
           number='(0|[1-9][0-9]*)'
-          pattern="^${number}\.${number}(\.${number})?$"
-          if [[ ${#INPUT_TAG} -gt 40 || ! "$INPUT_TAG" =~ $pattern ]]; then
-            echo 'Use a numeric release tag such as 0.2 or 0.2.1.' >&2
-            exit 1
-          fi
+          rs_pattern="^${number}\.${number}(\.${number})?$"
+          orca_pattern="^orca-${number}\.${number}\.${number}$"
           version="$(python3 -c 'import json; print(json.load(open("plugin.json"))["version"])')"
-          normalized="$INPUT_TAG"
-          if [[ "$INPUT_TAG" != *.*.* ]]; then
-            normalized+=".0"
-          fi
-          if [[ "$version" != "$normalized" ]]; then
-            echo 'The release tag must match the plugin version.' >&2
+          if [[ ${#INPUT_TAG} -gt 40 ]]; then
+            echo 'Release tag is too long.' >&2
             exit 1
           fi
+          case "$INPUT_TAG" in
+            orca-*)
+              orca_version="$(python3 -c 'import json; print(json.load(open("orca/plugin/orca-plugin.json"))["version"])')"
+              if [[ ! "$INPUT_TAG" =~ $orca_pattern || "$INPUT_TAG" != "orca-$orca_version" ]]; then
+                echo 'Use orca- followed by the exact Orca manifest version.' >&2
+                exit 1
+              fi
+              ;;
+            *)
+              if [[ ! "$INPUT_TAG" =~ $rs_pattern ]]; then
+                echo 'Use a numeric RS tag such as 0.2, or an Orca tag such as orca-0.1.1.' >&2
+                exit 1
+              fi
+              normalized="$INPUT_TAG"
+              if [[ "$INPUT_TAG" != *.*.* ]]; then
+                normalized+=".0"
+              fi
+              if [[ "$version" != "$normalized" ]]; then
+                echo 'The numeric release tag must match the RS manifest version.' >&2
+                exit 1
+              fi
+              ;;
+          esac
           printf 'version=%s\ntag=%s\n' "$version" "$INPUT_TAG" >> "$GITHUB_OUTPUT"
 
       - name: Build and verify the Linux AMD64 package
