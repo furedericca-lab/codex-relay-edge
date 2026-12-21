@@ -1,6 +1,6 @@
 # Codex Relay Edge
 
-**English** · [繁體中文](README.zh.md)
+**English** · [Traditional Chinese](README.zh.md)
 
 Compress Codex traffic between your computer and your Codex Proxy RS server. Install the **RS plugin on the server** and the **Orca plugin on your computer**. If the server plugin is already enabled, skip to [Step 2](#2-install-the-orca-plugin-on-your-computer). No source build or separate Decision Service deployment is needed.
 
@@ -36,7 +36,7 @@ In a separate simulated **200 ms RTT / 30% packet-loss** test with the same synt
 | Completed requests | 14/20 | 19/20 |
 | Maximum SSE gap (p95) | 5.82 s | 11.20 s |
 
-The network counts include headers, lost packets, retransmissions and failed attempts. These are historical Decision Service measurements; equivalent network measurements for this Orca preview are not yet available.
+The network counts include headers, lost packets, retransmissions and failed attempts. These are historical Decision Service measurements.
 
 ## 1. Install the RS plugin on your server
 
@@ -52,19 +52,19 @@ Requires Codex Proxy RS **v3.68.0-rc.1 or later compatible stable releases**, on
 Requires **Orca Desktop v1.4.291+** and a native Codex CLI that supports standalone named profiles. On Linux, use a desktop session with its system keyring unlocked. macOS, WSL and remote SSH workspaces are outside this release’s scope.
 
 1. Extract the ZIP for your OS and keep the extracted **`codex-relay-edge`** folder somewhere permanent. In Orca, go to **Settings → Plugins → Development folders…**, add that folder (the one containing `orca-plugin.json`), then enable the plugin.
-2. Open **Codex Relay Edge** in the right sidebar. Enter the RS HTTPS endpoint and the matching **pair key**. Before installing, expand **Codex 選用設定檔** if you need to use a custom model-key environment variable **name** or an existing custom `CODEX_HOME` (use its absolute path).
-3. Keep your **model API key** in Codex’s launch environment (`OPENAI_API_KEY` by default). Do not paste it into the panel. Press **安裝並連線**, then **測試對端**.
-4. Choose a native local workspace and click **用中繼開 Codex**, or launch it in a native terminal:
+2. Open **Codex Relay Edge** in the right sidebar. Enter the RS HTTPS endpoint and the matching **pair key**. Before installing, expand **Optional Codex profile** if you need to use a custom model-key environment variable **name** or an existing custom `CODEX_HOME` (use its absolute path).
+3. Keep your **model API key** in Codex’s launch environment (`OPENAI_API_KEY` by default). Do not paste it into the panel. The panel control names in this guide are translated into English. Press **Install and connect**, then **Test peer**.
+4. Choose a native local workspace and click **Open Codex through the relay**, or launch it in a native terminal:
 
    ```sh
    codex --profile codex-relay
    ```
 
-5. Send a short test message. Check that text streams back and the panel’s **最近活動** shows a new request and completion. A successful **測試對端** confirms pairing only. Your normal Codex launch still uses its existing settings.
+5. Send a short test message. Check that text streams back and the panel’s **Recent activity** shows a new request and completion. A successful **Test peer** confirms pairing only. Your normal Codex launch still uses its existing settings.
 
-**Start and stop:** Use **停止** to stop the relay and **啟動** to start it again. After a reboot, start it from Orca. This preview is designed to keep the relay running when Orca exits; verify it on your desktop with a fresh `codex --profile codex-relay` request after fully quitting Orca. If port `8792` is occupied, resolve the conflict before sending requests through the profile.
+**Start and stop:** Use **Stop** to stop the relay and **Start** to start it again. After a reboot, start it from Orca. This preview is designed to keep the relay running when Orca exits; verify it on your desktop with a fresh `codex --profile codex-relay` request after fully quitting Orca. If port `8792` is occupied, resolve the conflict before sending requests through the profile.
 
-**Uninstall:** In Orca, click **停止並移除本機設定** twice to confirm, then remove the development folder from **Settings → Plugins**. To remove the server side, disable it in the RS admin.
+**Uninstall:** In Orca, click **Stop and remove local settings** twice to confirm, then remove the development folder from **Settings → Plugins**. To remove the server side, disable it in the RS admin.
 
 ## Build from source (optional)
 
