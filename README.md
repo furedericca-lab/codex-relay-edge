@@ -2,7 +2,7 @@
 
 **English** · [Traditional Chinese](README.zh.md)
 
-Compress Codex traffic between your computer and your Codex Proxy RS server. Install the **RS plugin on the server** and the **Orca plugin on your computer**. If the server plugin is already enabled, skip to [Step 2](#2-install-the-orca-plugin-on-your-computer). No source build or separate Decision Service deployment is needed.
+Compress Codex traffic between your computer and your Codex Proxy RS server. Install the **RS plugin on the server** and the **Orca plugin on your computer**. If the server plugin is already enabled, skip to [Step 2](#2-install-the-orca-plugin-on-your-computer). No source build or separate relay service deployment is needed.
 
 ## Download
 
@@ -25,18 +25,18 @@ Choose the named files under **Assets**. GitHub’s **Source code** archives do 
 
 ## Measurements
 
-In a Decision Service loopback test, compressed SSE response bodies were **89% smaller** for a mixed stream (text, code, tool calls and PNG), **97% smaller** for session text, and **25% smaller** for a PNG-heavy stream. These counts exclude network overhead.
+In a loopback test of the relay service, compressed SSE response bodies were **89% smaller** for a mixed stream (text, code, tool calls and PNG), **97% smaller** for session text, and **25% smaller** for a PNG-heavy stream. These counts exclude network overhead.
 
 In a separate simulated **200 ms RTT / 30% packet-loss** test with the same synthetic inputs:
 
-| Metric | Direct HTTP/SSE | Decision Service relay |
+| Metric | Direct HTTP/SSE | Relay service |
 | --- | ---: | ---: |
 | Upload per completed request | 89.2 KiB | 17.0 KiB |
 | Download per completed request | 110.3 KiB | 23.2 KiB |
 | Completed requests | 14/20 | 19/20 |
 | Maximum SSE gap (p95) | 5.82 s | 11.20 s |
 
-The network counts include headers, lost packets, retransmissions and failed attempts. These are historical Decision Service measurements.
+The network counts include headers, lost packets, retransmissions and failed attempts. These are historical measurements of the relay service.
 
 ## 1. Install the RS plugin on your server
 
