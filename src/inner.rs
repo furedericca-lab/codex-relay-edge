@@ -207,6 +207,16 @@ impl Server {
         self.verified
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     }
+    pub fn pairing_material(&self) -> Option<Zeroizing<String>> {
+        match self.mode {
+            Mode::Off => None,
+            Mode::Standard => Some(Zeroizing::new(self.public()?.1)),
+            Mode::Forward => Some(Zeroizing::new(format!(
+                "{PREFIX}{}",
+                B64.encode(&**self.psk.as_ref()?)
+            ))),
+        }
+    }
     pub fn pairing_payload(&self, authorized: bool) -> Option<Vec<u8>> {
         let mode = match self.mode {
             Mode::Off => "off",
@@ -297,7 +307,12 @@ impl Server {
         );
         Some(out)
     }
-    pub fn first(&self, bytes: &[u8], bearer: &[u8]) -> Option<Opened> {
+    pub fn first(
+        &self,
+        bytes: &[u8],
+        legacy: Option<&[u8]>,
+        private: Option<&[u8]>,
+    ) -> Option<Opened> {
         use sha2::{Digest, Sha256};
         if self.mode != Mode::Standard {
             return None;
@@ -312,10 +327,11 @@ impl Server {
         let (mut meta, body) = read_records(records, &mut ReadCipher::Hpke(&mut up))?;
         let cred = Zeroizing::new(meta.admission.take()?);
         use subtle::ConstantTimeEq;
-        if !cred
-            .strip_prefix("bearer.")
-            .is_some_and(|v| bool::from(v.as_bytes().ct_eq(bearer)))
-        {
+        if !cred.strip_prefix("bearer.").is_some_and(|v| {
+            let v = v.as_bytes();
+            legacy.is_some_and(|k| bool::from(v.ct_eq(k)))
+                | private.is_some_and(|k| bool::from(v.ct_eq(k)))
+        }) {
             return None;
         }
         let protocol = Zeroizing::new(B64.decode(meta.response_psk.take()?).ok()?);

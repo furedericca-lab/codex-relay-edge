@@ -2,11 +2,11 @@
 
 [English overview](../README.md) · [Chinese overview](../README.zh.md) · [Build the ZIP](#build-and-verification)
 
-Download the [Orca 0.2.4 ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.4) for your platform. For inner encryption, install the RS 0.2.4 plugin on the server as well. One local gateway serves all connected conversations:
+Download the [Orca 0.2.4 ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.4) for your platform. Use the matching RS and Orca versions; install 0.2.5 on both ends for protection on one URL. One local gateway serves all connected conversations:
 
-Keep your saved RS URL and relay key. If RS encryption is **Off**, there is nothing else to enter or activate. If RS is configured for encrypted pairing, open **Connection Settings** and choose **Verify and enable encrypted connection** once. Confirm the inner-encryption status before sending a request. Pairing does not enable startup at login.
+Same-URL encrypted pairing requires RS and Orca 0.2.5. Keep the saved RS URL. If RS is **Off**, the old relay key follows the existing flow. For Standard or Forward Secrecy on the same URL, replace the value in the existing **Pairing Key** box with the `cre3.` key from the [trusted server setup](../README.md#optional-protect-traffic-inside-https). Choose **Enable encrypted connection** once. Pairing does not enable startup at login.
 
-The high-tier credential is stored in Windows Credential Manager or Linux Secret Service. The gateway can reconnect after restart without another click once the vault is available.
+The new pairing key and the legacy high-tier credential are stored in Windows Credential Manager or Linux Secret Service. The gateway can reconnect after restart without another click once the vault is available.
 
 | Setup | How to start Codex | What the panel controls |
 | --- | --- | --- |
@@ -57,7 +57,7 @@ Failed verification leaves the saved pair and mode intact. Success switches the 
 | Linux / WSL | `~/.orca/codex-relay-edge/config.json` |
 | Windows | `%USERPROFILE%\.orca\codex-relay-edge\config.json` |
 
-The desktop plugin stores **`config.json`** as plaintext in your home directory. Keep the directory private and out of sync folders. Linux and WSL use directory mode `0700` and file mode `0600`; on Windows restrict access to your user profile. The file contains only `endpoint` (HTTPS RS URL) and `key` (pairing key). The compression switch stays in `mode`. Trusted enrollment state is stored separately; the Forward Secrecy credential stays in the OS vault. The gateway reads the connection only from `config.json` after setup. Missing or invalid credentials prevent normal startup.
+The desktop plugin stores **`config.json`** as plaintext in your home directory. Keep the directory private and out of sync folders. Linux and WSL use directory mode `0700` and file mode `0600`; on Windows restrict access to your user profile. The file contains only `endpoint` and `key`. The legacy value is stored directly; new pairing keys are referenced through the system vault. The compression switch stays in `mode`. Trusted enrollment state is stored separately; the Forward Secrecy credential stays in the OS vault. The gateway reads the connection only from `config.json` after setup. Missing or invalid credentials prevent normal startup.
 
 ## Default routing and startup
 
@@ -74,7 +74,7 @@ After the initial panel setup, wait for active replies to finish. Press **Stop P
 Description=Codex Relay Edge local gateway
 
 [Service]
-ExecStart=%h/.local/share/codex-relay-edge/linux-x64/0.2.4/codex-relay-peer gateway
+ExecStart=%h/.local/share/codex-relay-edge/linux-x64/0.2.5/codex-relay-peer gateway
 Restart=always
 RestartSec=2
 UMask=0077
@@ -95,7 +95,7 @@ This starts with the user manager; it does not boot WSL. **Stop Process** stops 
 
 **Windows:** For an optional per-user logon task, use these separate fields:
 
-- Program: `%LOCALAPPDATA%\CodexRelayEdge\windows-x64\0.2.4\codex-relay-peer.exe` (resolve the absolute path for the current account).
+- Program: `%LOCALAPPDATA%\CodexRelayEdge\windows-x64\0.2.5\codex-relay-peer.exe` (resolve the absolute path for the current account).
 - Arguments: `gateway`. Do not put the pairing key in the task.
 
 ### 2. Point the default provider at the local gateway

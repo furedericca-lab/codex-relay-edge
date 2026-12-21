@@ -21,7 +21,7 @@ import (
 	"github.com/klauspost/compress/zstd"
 )
 
-const version = "0.2.4"
+const version = "0.2.5"
 const codec = "zstd-r1"
 const bodyLimit = 16 << 20
 const window = 96 << 10
@@ -43,7 +43,7 @@ type Config struct {
 
 func (c Config) valid() bool {
 	u, e := url.Parse(c.Remote)
-	return e == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil && u.RawQuery == "" && !u.ForceQuery && u.Fragment == "" && u.EscapedPath() == "/v1/compress" && validKey(c.Key) && c.Revision > 0
+	return e == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil && u.RawQuery == "" && !u.ForceQuery && u.Fragment == "" && u.EscapedPath() == "/v1/compress" && (validKey(c.Key) || configuredKey(c.Key)) && c.Revision > 0
 }
 func pathOK(u *url.URL) bool {
 	if u.IsAbs() || u.Host != "" || u.Fragment != "" || len(u.EscapedPath()) > 8192 || len(u.RawQuery) > 8192 || !strings.HasPrefix(u.EscapedPath(), "/v1/compress/") {

@@ -85,6 +85,9 @@ class SetupProbe:
    from playwright.sync_api import expect
    expect(frame.locator('#active')).to_have_text('關閉',timeout=10000)
    assert frame.locator('input,select,textarea').count()==0
+   frame.locator('#provisionLabel').click()
+   expect(frame.locator('#setupCommand')).to_contain_text('--provision-pairing-key')
+   assert 'cre3.' not in (frame.locator('#setupCommand').text_content() or '')
    out=os.environ.get('RELAY_UI_EVIDENCE')
    if out:
     ep=Path(out);ep.mkdir(parents=True,exist_ok=True)
@@ -103,21 +106,44 @@ class SetupProbe:
    assert legacy.locator('input').get_attribute('aria-label')=='inner-key'
    help_button=legacy.get_by_role('button',name=re.compile(r'inner-key',re.I)).first
    help_button.click(timeout=5000)
-   p.get_by_role('tooltip').get_by_text('留空即可',exact=False).wait_for(timeout=5000)
+   p.get_by_role('tooltip').get_by_text('不要在此貼上 cre3.',exact=False).wait_for(timeout=5000)
    help_button.press('Escape')
    assert p.locator('[data-secret-field="relay-key"]').count()==1
    assert p.locator('[data-schema-json-control]').count()==0
-   assert p.locator('[data-schema-control]').count()==2
+   assert p.locator('[data-schema-control]').count()==1
    tier=p.locator('[data-schema-control="inner-policy"]')
-   trust=p.locator('[data-schema-control="pair-origin-trusted-bearer"]')
-   for control,expected in [(tier,['關閉','標準','前向保密']),(trust,['是','否'])]:
-    control.click()
-    for label in expected:
-     expect(p.get_by_text(label,exact=True).last).to_be_visible(timeout=5000)
-    p.keyboard.press('Escape')
+   assert p.locator('[data-schema-control="pair-origin-trusted-bearer"]').count()==0
+   tier.click()
+   for label in ['關閉','標準','前向保密']:
+    expect(p.get_by_text(label,exact=True).last).to_be_visible(timeout=5000)
+   p.keyboard.press('Escape')
    if out:p.get_by_role('dialog').last.screenshot(path=str(ep/'rs-stock-generic-upgrade-credentials.png'))
-   print('SETUP: stock original settings drawer has both controls, not JSON, and no new required inputs',flush=True)
+   print('SETUP: stock native settings drawer shows only the tier control, no attestation checkbox, JSON, or new required field',flush=True)
    b.close()
+ def native_policy(self, mode, ok):
+  from playwright.sync_api import sync_playwright
+  from urllib.request import HTTPCookieProcessor
+  jar=next(c.cookiejar for c in self.sess.handlers if isinstance(c,HTTPCookieProcessor))
+  with sync_playwright() as pw:
+   b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM','/usr/bin/chromium'),headless=True,args=['--no-sandbox'])
+   ctx=b.new_context(locale='en-US')
+   ctx.add_cookies([{'name':c.name,'value':c.value,'url':self.origin,'httpOnly':True,'sameSite':'Lax'} for c in jar])
+   page=ctx.new_page();page.goto(self.origin+'/plugins',wait_until='networkidle',timeout=20000)
+   page.get_by_role('button',name=re.compile('(?:Manage|管理) Codex Relay Edge')).first.click()
+   page.get_by_role('button',name=re.compile('^(?:Settings|設定|設置|设置)$')).last.click()
+   page.locator('[data-schema-control="inner-policy"]').click()
+   page.get_by_text(mode,exact=True).last.click()
+   dialog=page.get_by_role('dialog').last
+   save=dialog.get_by_role('button',name=re.compile('^(?:Save|保存設置|保存设置|儲存)$'))
+   with page.expect_response(lambda r:r.request.method=='POST' and r.url.endswith('/api/admin/plugins/instances/update'),timeout=20000) as submitted:
+    save.click()
+   assert (submitted.value.status==200)==ok,('native form result',submitted.value.status,ok)
+   if os.environ.get('RELAY_UI_EVIDENCE'):
+    page.screenshot(path=str(Path(os.environ['RELAY_UI_EVIDENCE'])/('rs-native-'+('verified' if ok else 'blocked')+'.png')))
+   print('Actual stock native form selected '+mode+' -> HTTP '+str(submitted.value.status),flush=True)
+   b.close()
+ def refuse_native_without_trust(self):
+  self.native_policy('標準',False)
  def check_fresh_profile(self,cfg,opts,host,direct,enroll,oldcheck,peer):
   del host
   sc,info=self.raw();assert sc==200

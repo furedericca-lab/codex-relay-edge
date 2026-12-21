@@ -198,7 +198,8 @@ pub async fn start(cfg: &serde_json::Value, state: Arc<State>) -> Result<(), &'s
                 builder.keep_alive(true).max_headers(16).max_buf_size(8192);
                 // Reuse only inside the existing bounded listener lifetime. Each GET
                 // still runs handle(), including the current generation checks.
-                let mut connection = std::pin::pin!(builder.serve_connection(TokioIo::new(tls), svc));
+                let mut connection =
+                    std::pin::pin!(builder.serve_connection(TokioIo::new(tls), svc));
                 tokio::select! {
                     _ = &mut connection => {}
                     _ = tokio::time::sleep(DEADLINE) => {

@@ -25,7 +25,7 @@ const CHANGED: Error = (
 );
 const ORIGIN: Error = (
     409,
-    "A trusted pairing origin has not been provisioned. Keep using the current tier or open Advanced setup.",
+    "Provision a private pairing key on the RS host before using a protected tier.",
 );
 const RESTORE: Error = (
     409,
@@ -135,6 +135,37 @@ pub fn remember_high(profile: Option<&Path>) -> Result<(), &'static str> {
 // The stock RS form has no callback to generate a secret while saving a tier. When
 // High is selected there, create the initial identity in the owner-private state directory.
 // Explicit existing credentials still win; an identity known to have existed is never reset.
+pub fn open_managed_high(
+    profile: Option<&Path>,
+) -> Result<Option<Zeroizing<[u8; 64]>>, &'static str> {
+    const ERR: &str = "restore the private pairing identity";
+    let Some(profile) = profile else {
+        return Ok(None);
+    };
+    let key = profile.with_extension("high-key");
+    if key.parent().is_none_or(|p| !owned(p, false)) {
+        return match key.parent().map(fs::symlink_metadata) {
+            Some(Err(e)) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            _ => Err(ERR),
+        };
+    }
+    match fs::symlink_metadata(&key) {
+        Ok(m) if owned(&key, true) && m.len() <= 128 => {
+            let encoded = Zeroizing::new(fs::read_to_string(key).map_err(|_| ERR)?);
+            if !high_seen(Some(profile)).map_err(|_| ERR)? {
+                return Err(ERR);
+            }
+            inner::key(encoded.trim_end()).map(Some).ok_or(ERR)
+        }
+        Err(e)
+            if e.kind() == std::io::ErrorKind::NotFound
+                && !high_seen(Some(profile)).map_err(|_| ERR)? =>
+        {
+            Ok(None)
+        }
+        _ => Err(ERR),
+    }
+}
 pub fn high_from_state(profile: Option<&Path>) -> Result<Zeroizing<[u8; 64]>, &'static str> {
     use std::io::Write;
     use std::os::unix::fs::OpenOptionsExt;
@@ -329,6 +360,7 @@ fn patch(
     change: &Change,
     ready: bool,
     profile: Option<&Path>,
+    shared: bool,
 ) -> Result<Option<Value>, Error> {
     let mode = match change.mode.as_str() {
         "off" => inner::Mode::Off,
@@ -358,7 +390,7 @@ fn patch(
         return Err(ORIGIN);
     }
     let mut secrets = json!({});
-    if mode == inner::Mode::Forward && !secret(row, "inner-key") {
+    if mode == inner::Mode::Forward && !shared && !secret(row, "inner-key") {
         if prev == inner::Mode::Forward || high_seen(profile)? {
             return Err(RESTORE);
         }
@@ -375,6 +407,24 @@ fn patch(
     ))
 }
 impl Page {
+    pub fn transport_status(&self) -> Value {
+        let mut status = self.state.inner.stats();
+        if let (Some(dir), Ok(exe), Some(uid)) = (
+            self.profile
+                .as_deref()
+                .and_then(Path::parent)
+                .and_then(Path::to_str),
+            std::env::current_exe(),
+            crate::replay::effective_uid(),
+        ) && let Some(exe) = exe.to_str()
+        {
+            status["local_provision"] = json!({
+                "exe":exe, "args":["--provision-pairing-key",&self.id,dir], "uid":uid
+            });
+        }
+        status
+    }
+
     async fn own(&self, host: &HostClient) -> Result<Value, Error> {
         let mut v = dispatch(host, LIST, None).await?;
         let rows = v.as_array_mut().ok_or(HOST)?;
@@ -402,6 +452,10 @@ impl Page {
         let Ok(mut cfg) = with_profile(&row["configuration"], self.profile.as_deref()) else {
             return false;
         };
+        if crate::shared_pair::load(self.profile.as_deref()).is_ok_and(|v| v.is_some()) {
+            *ready = true;
+            return true;
+        }
         if !origin_configured(&cfg) {
             return false;
         }
@@ -427,6 +481,7 @@ impl Page {
         let off = std::sync::Arc::new(crate::relay::State {
             inner: std::sync::Arc::new(control),
             key: self.state.key.clone(),
+            shared: None,
             cache: self.state.cache.clone(),
             slots: self.state.slots.clone(),
         });
@@ -460,7 +515,8 @@ impl Page {
             "off" => false,
             _ => return Err((400, "Unknown tier.")),
         };
-        if let Some(update) = patch(&row, &change, ready, self.profile.as_deref())? {
+        let shared = crate::shared_pair::load(self.profile.as_deref()).is_ok_and(|v| v.is_some());
+        if let Some(update) = patch(&row, &change, ready, self.profile.as_deref(), shared)? {
             dispatch(
                 host,
                 UPDATE,
@@ -501,15 +557,24 @@ mod tests {
     #[test]
     fn changes_touch_only_this_tier_with_correct_revision_and_trust() {
         let r = row();
-        assert_eq!(patch(&r, &change("off", 7), false, None).unwrap(), None);
-        assert_eq!(patch(&r, &change("standard", 6), true, None), Err(CHANGED));
-        assert_eq!(patch(&r, &change("standard", 7), false, None), Err(ORIGIN));
-        assert!(patch(&r, &change("legacy", 7), true, None).is_err());
+        assert_eq!(
+            patch(&r, &change("off", 7), false, None, false).unwrap(),
+            None
+        );
+        assert_eq!(
+            patch(&r, &change("standard", 6), true, None, false),
+            Err(CHANGED)
+        );
+        assert_eq!(
+            patch(&r, &change("standard", 7), false, None, false),
+            Err(ORIGIN)
+        );
+        assert!(patch(&r, &change("legacy", 7), true, None, false).is_err());
         assert!(
             serde_json::from_value::<Change>(json!({"mode":"off","revision":7,"id":"foreign"}))
                 .is_err()
         );
-        let v = patch(&r, &change("standard", 7), true, None)
+        let v = patch(&r, &change("standard", 7), true, None, false)
             .unwrap()
             .unwrap();
         assert_eq!(v["instance"]["secrets"], json!({}));
@@ -523,17 +588,17 @@ mod tests {
     fn high_requires_new_or_existing_secret_never_replaces_lost_identity() {
         let (dir, path) = fixture();
         let mut r = row();
-        let fresh = patch(&r, &change("forward-secret", 7), true, Some(&path))
+        let fresh = patch(&r, &change("forward-secret", 7), true, Some(&path), false)
             .unwrap()
             .unwrap();
         assert!(inner::key(fresh["instance"]["secrets"]["inner-key"].as_str().unwrap()).is_some());
         remember_high(Some(&path)).unwrap();
         assert_eq!(
-            patch(&r, &change("forward-secret", 7), true, Some(&path)),
+            patch(&r, &change("forward-secret", 7), true, Some(&path), false),
             Err(RESTORE)
         );
         r["secretFields"] = json!(["inner-key", "relay-key"]);
-        let old = patch(&r, &change("forward-secret", 7), true, Some(&path))
+        let old = patch(&r, &change("forward-secret", 7), true, Some(&path), false)
             .unwrap()
             .unwrap();
         assert_eq!(old["instance"]["secrets"], json!({}));
@@ -581,12 +646,37 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
     #[test]
-    fn stock_schema_has_tier_dropdown_and_boolean_confirmation() {
+    fn local_pairing_does_not_reuse_high_material_or_reset_if_lost() {
+        let (dir, profile) = fixture();
+        assert!(crate::shared_pair::load(Some(&profile)).unwrap().is_none());
+        let p = crate::shared_pair::provision(Some(&profile)).unwrap();
+        let high = high_from_state(Some(&profile)).unwrap();
+        let forward = crate::shared_pair::forward(Some(&profile)).unwrap();
+        assert_ne!(*p, *high);
+        assert_ne!(*forward, *p);
+        assert_ne!(*forward, *high);
+        assert_eq!(
+            *forward,
+            *crate::shared_pair::forward(Some(&profile)).unwrap()
+        );
+        assert_eq!(
+            *crate::shared_pair::load(Some(&profile)).unwrap().unwrap(),
+            *p
+        );
+        assert_eq!(*crate::shared_pair::provision(Some(&profile)).unwrap(), *p);
+        fs::remove_file(dir.join("shared-profile.high-key")).unwrap();
+        assert!(crate::shared_pair::load(Some(&profile)).is_err());
+        assert!(crate::shared_pair::provision(Some(&profile)).is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn stock_schema_exposes_one_new_control_and_retains_legacy_confirmation() {
         let manifest: Value = serde_json::from_str(include_str!("../plugin.json")).unwrap();
         let schema = &manifest["configurationSchema"];
-        assert_eq!(schema["properties"].as_object().unwrap().len(), 4);
+        assert_eq!(schema["properties"].as_object().unwrap().len(), 3);
         assert_eq!(
-            schema["properties"]["pair-origin-trusted-bearer"]["type"],
+            schema["patternProperties"]["^pair-origin-trusted-bearer$"]["type"],
             "boolean"
         );
         assert_eq!(schema["required"], json!(["relay-key"]));

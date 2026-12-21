@@ -1,5 +1,5 @@
 # Local, synthetic-only processes. No external models/credentials. Never accepts a host from the environment.
-import ssl,http.client,zipfile,base64,hashlib,http.server,threading,os,sys,time,pathlib,tempfile,subprocess,signal,secrets,hashlib,json,socket,contextlib,urllib.request,http.cookiejar,urllib.error,shutil
+import ssl,http.client,zipfile,base64,hashlib,http.server,threading,os,sys,time,pathlib,tempfile,subprocess,signal,secrets,hashlib,json,socket,contextlib,urllib.request,http.cookiejar,urllib.error,shutil,tarfile,pty,select,errno,re
 # Requires an isolated Linux account, stock release binary and upstream example config;
 # see scripts/verify-inner.sh. Never point these checks at a running installation.
 base=pathlib.Path(os.environ['RELAY_STOCK_RUNTIME']).resolve()
@@ -58,7 +58,9 @@ def main():
    origin=f'http://127.0.0.1:{hp}'
    def call(path,obj=None,raw=False):
     dat=obj if raw else (json.dumps(obj).encode() if obj is not None else None)
-    rq=urllib.request.Request(origin+path,data=dat,headers={'Content-Type':'application/octet-stream' if raw else 'application/json','Origin':origin,'Referer':origin+'/'})
+    headers={'Origin':origin,'Referer':origin+'/'}
+    if dat is not None:headers['Content-Type']='application/octet-stream' if raw else 'application/json'
+    rq=urllib.request.Request(origin+path,data=dat,headers=headers)
     try:
      with sess.open(rq,timeout=9) as x:return x.status,json.loads(x.read() or b'{}')
     except urllib.error.HTTPError as x: raise RuntimeError(f'{path.split("?")[0]} HTTP {x.code}')
@@ -67,8 +69,10 @@ def main():
    setup_probe=os.environ.get('RELAY_SETUP_CHECK')=='1'
    candidate, candidate_sha = b,sha
    published=os.environ.get('RELAY_TEST_PUBLISHED_022') if setup_probe else None
+   shared_from=os.environ.get('RELAY_TEST_SHARED_FROM') if setup_probe else None
    if setup_probe:
-    legacy=pathlib.Path(published or os.environ['RELAY_TEST_OLD_PACKAGE']);b=legacy.read_bytes();sha=hashlib.sha256(b).hexdigest()
+    legacy=pathlib.Path(published or shared_from or os.environ['RELAY_TEST_OLD_PACKAGE']);b=legacy.read_bytes();sha=hashlib.sha256(b).hexdigest()
+    if shared_from:match_sha(legacy,'5a21825e30ca7b19807f585e819cf83952c62c0f0a00d5451d7eafc888d1ae82')
     if published:match_sha(legacy,'c287e84d0e5e152728fd1e91c45fa8d214778f057d032ae558c5e6a9daf371e7')
    s,j=call('/api/admin/plugins/artifacts/upload?sha256='+sha,b,True);print('stock upload',s,'keys',list(j),flush=True)
    s,j=call('/api/admin/plugins/instances');info=j['data'];print('instances data',type(info),list(info)[:1] if isinstance(info,dict) else 'count '+str(len(info)),flush=True)
@@ -120,12 +124,22 @@ def main():
     subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-sha256','-nodes','-keyout',str(k),'-out',str(cert),'-subj','/CN='+host,'-days','1','-addext','subjectAltName='+('IP:' if ip else 'DNS:')+host,'-addext','basicConstraints=critical,CA:FALSE'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
     os.chmod(k,0o600);return cert,k
    ending=cert('127.0.0.1',True);host='relay-pair.synth.example.invalid';directcert=cert(host);tlsctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);tlsctx.load_cert_chain(*[str(x) for x in ending])
+   shared_capture=[]; all_paths=[]; replies=[]; simulated={'bogus':False,'replay':None,'previous':None}
    class Data(http.server.BaseHTTPRequestHandler):
     def log_message(self,*args):pass
     def go(self):
      b=self.rfile.read(int(self.headers.get('Content-Length','0')))
+     if shared_from:all_paths.append(self.path)
+     if shared_from and '/.inner/' in self.path:
+      shared_capture.append((self.path,dict(self.headers),b))
+     if (simulated['bogus'] or simulated['replay'] is not None) and self.path=='/v1/compress/.inner/pairing':
+      material=simulated['replay'] or b'{"version":1,"mode":"off","material":"synthetic-untrusted-reply"}'
+      self.send_response(200);self.send_header('Content-Type','application/octet-stream');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(material)));self.end_headers();self.wfile.write(material);return
      c=http.client.HTTPConnection('127.0.0.1',hp,timeout=12);hs={k:v for k,v in self.headers.items() if k.lower() not in ('host','connection','accept-encoding','content-length')}
      c.request(self.command,self.path,b or None,hs);r=c.getresponse();data=r.read();self.send_response(r.status)
+     if shared_from and '/.inner/' in self.path:
+      replies.append(data)
+      if self.path.endswith('/.inner/pairing') and r.status==200:simulated['previous']=data
      for k,v in r.getheaders():
       if k.lower() not in ('content-length','transfer-encoding','date','server','connection'):self.send_header(k,v)
      self.send_header('Content-Length',str(len(data)));self.end_headers()
@@ -156,6 +170,91 @@ def main():
     print('STOCK unmodified 0.2.0 peer / pid %s / %s = HTTP %d, allowed=%s, exact=%s'%(op.pid,mode,a,allow,body==expected),flush=True)
     if not alive or (allow and (a!=200 or body!=expected)) or (not allow and (a<400 or b'response.completed' in body)):raise RuntimeError('stock old client check '+mode)
    oldcheck(True,'off')
+   if shared_from:
+    r=gate_ui.row();root=d/'shared-state';root.mkdir(mode=0o700)
+    def settings_native(config,sec=None):
+     before=gate_ui.row()
+     return call('/api/admin/plugins/instances/update',{'id':r['id'],'instance':{'name':before['name'],'artifactSha256':before['artifactSha256'],'enabled':True,'configuration':config,'bindings':before['bindings'],'secrets':sec or {},'expectedRevision':before['revision']}})
+    config={**r['configuration'],'inner-state-dir':str(root)}
+    before=gate_ui.row()
+    if official_web:gate_ui.refuse_native_without_trust()
+    else:
+     try:settings_native({**config,'inner-policy':'標準'})
+     except RuntimeError as e:assert 'HTTP ' in str(e)
+     else:raise AssertionError('unprovisioned native Standard was saved')
+    after=gate_ui.row()
+    assert before['revision']==after['revision'] and after['running'] and after['configuration']==before['configuration'],'blocked save changed the live Off generation'
+    oldcheck(True,'off after blocked native activation')
+    settings_native(config)
+    remote='https://127.0.0.1:'+str(cdn.server_port)+'/v1/compress'
+    def samephase(phase,key):
+     args={'Remote':remote,'Key':key,'Model':modelkey,'Expected':base64.b64encode(expected).decode(),'Dir':str(d/'new-peer'),'Phase':phase,'Legacy':pair}
+     cenv=dict(peerenv,ORCA_SYNTHETIC_SAME_AUTHORITY='1',RELAY_TEST_KEYRING_DISPOSABLE=os.environ['RELAY_TEST_KEYRING_DISPOSABLE'],DBUS_SESSION_BUS_ADDRESS=os.environ.get('DBUS_SESSION_BUS_ADDRESS',''),RELAY_TEST_SHARED_VAULT_STUB=os.environ.get('RELAY_TEST_SHARED_VAULT_STUB',''))
+     osrc=subprocess.run([gate,'-test.run','^TestStockSameAuthority$','-test.v'],input=json.dumps(args).encode(),stdout=subprocess.PIPE,stderr=subprocess.STDOUT,env=cenv,cwd=repo/'orca/peer',timeout=35)
+     output=redacted(osrc.stdout.decode()).replace(key,'[omitted]').replace(pair,'[omitted]').replace(modelkey,'[omitted]')
+     print('SAME AUTHORITY '+phase+' '+output,flush=True)
+     if osrc.returncode or '--- PASS: TestStockSameAuthority' not in output:raise AssertionError('same-authority peer '+phase+' failed')
+    samephase('unprovisioned','cre3.'+secrets.token_urlsafe(64))
+    exe=d/'relay-edge-qa'
+    with tarfile.open(p) as tf:exe.write_bytes(tf.extractfile('bin/relay-edge').read())
+    exe.chmod(0o700)
+    master,slave=pty.openpty();masterfile=stack.enter_context(os.fdopen(master,'rb',buffering=0))
+    row=gate_ui.row()
+    _,stock_status=call(f"/api/admin/plugins/extensions/{r['id']}/{row['artifactSha256']}/{row['revision']}/api/transport")
+    provision=stock_status['local_provision']
+    assert provision['uid']==os.geteuid() and provision['args']==['--provision-pairing-key',r['id'],str(root)]
+    actual=pathlib.Path(provision['exe'])
+    assert actual.is_file() and actual.is_relative_to(d) and hashlib.sha256(actual.read_bytes()).digest()==hashlib.sha256(exe.read_bytes()).digest()
+    proc=subprocess.Popen([actual,*provision['args']],stdout=slave,stderr=subprocess.PIPE,stdin=subprocess.DEVNULL,env=penv)
+    os.close(slave);buf=bytearray()
+    for _ in range(20):
+     if not select.select([masterfile],[],[],0.3)[0]:continue
+     try:
+      chunk=masterfile.read(1024)
+      if not chunk:break
+      buf.extend(chunk)
+     except OSError as x:
+      if x.errno!=errno.EIO:raise
+      break
+    assert proc.wait(timeout=5)==0,'local owner provisioning command failed'
+    key=buf.decode().strip()
+    if not re.fullmatch(r'cre3\.[A-Za-z0-9_-]{86}',key):raise AssertionError('invalid shared provisioning result')
+    # Existing but unusable legacy origin config must not block the new method.
+    config={**config,'inner-public-endpoint':'https://synth.example.invalid/v1/compress','pair-origin-listen':'127.0.0.1:9443','pair-origin-cert':str(d/'does-not-exist.crt'),'pair-origin-key':str(d/'does-not-exist.pem'),'pair-origin-trusted-bearer':True}
+    old_high='cre2.'+secrets.token_urlsafe(64)
+    settings_native({**config,'inner-policy':'標準'},{'inner-key':old_high})
+    oldcheck(False,'shared-only Standard')
+    samephase('first',key)
+    samephase('standard',key) # fresh OS process, no second confirmation
+    capture_start=len(all_paths)
+    simulated['bogus']=True
+    samephase('invalid-edge',key)
+    simulated['bogus']=False
+    assert simulated['previous'] is not None
+    simulated['replay']=simulated['previous']
+    samephase('invalid-edge',key)
+    simulated['replay']=None
+    assert all(url.endswith('/.inner/pairing') for url in all_paths[capture_start:]) and all_paths[capture_start:],'invalid or stale bootstrap was followed by model activity'
+    settings_native({**config,'inner-policy':'前向保密'})
+    oldcheck(False,'shared-only Forward Secrecy')
+    samephase('forward-secret',key) # persisted approval across tiers
+    fw=list(root.glob('shared-forward-*.high-key'))
+    assert len(fw)==1 and fw[0].read_text().strip()!=old_high,'shared mode reused the legacy Forward credential'
+    settings_native({**config,'inner-policy':'前向保密'})
+    samephase('forward-secret',key)
+    settings_native({**config,'inner-policy':'關閉'})
+    oldcheck(True,'Off after protected modes')
+    samephase('off',key)
+    for url,hs,body in shared_capture:
+     assert 'Authorization' not in hs and 'X-Relay-Key' not in hs
+     packet=body+json.dumps(hs).encode()
+     assert all(x.encode() not in packet for x in [key,old_high,modelkey,pair]),'TLS terminator observed a protected credential'
+    for body in replies:
+     assert all(x.encode() not in body for x in [key,old_high,modelkey,pair]),'TLS terminator observed a protected response credential'
+    assert {'/v1/compress/.inner/'+t for t in ['pairing','hello','first','data']}.issuperset({url for url,_,_ in shared_capture})
+    assert {url for url,_,_ in shared_capture}.issuperset({'/v1/compress/.inner/pairing','/v1/compress/.inner/hello','/v1/compress/.inner/first'})
+    print('Same-authority stock RS migration, blocked native activation, genuine TLS terminator, wrong/forged/unprovisioned cases and two tiers plus Off: PASS. Exactly one public HTTPS address and no independent pairing listener.',flush=True)
+    return
    stateDir=d/'inner';stateDir.mkdir(mode=0o700);high='cre2.'+base64.urlsafe_b64encode(os.urandom(64)).rstrip(b'=').decode()
    def policy(name):
     opts['instance']['configuration']={**cfg,'inner-policy':name,'inner-state-dir':str(stateDir),'inner-public-endpoint':'https://synth.example.invalid/v1/compress','pair-origin-listen':'127.0.0.1:'+str(ctl),'pair-origin-cert':str(directcert[0]),'pair-origin-key':str(directcert[1]),'pair-origin-trusted-bearer':True}

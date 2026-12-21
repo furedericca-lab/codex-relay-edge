@@ -46,7 +46,7 @@ func (g *gateway) update(r *Relay, nonce string, m Command) Answer {
 		g.direct.Store(false)
 		r.recordRemote(c.Revision, "reachable")
 	case "enable_encryption":
-		if g.enroll == nil || !keyRE.MatchString(c.Key) {
+		if g.enroll == nil || !configuredKey(c.Key) {
 			return bad("pair_origin_unverified")
 		}
 		if code := g.enroll.update(context.Background(), c, true); code != "" {
@@ -67,7 +67,7 @@ func (g *gateway) update(r *Relay, nonce string, m Command) Answer {
 			return bad("invalid_endpoint")
 		}
 		c.Remote = remote
-		if !keyRE.MatchString(m.Config.Key) {
+		if !configuredKey(m.Config.Key) {
 			return bad("invalid_pair_key")
 		}
 		c.Key = m.Config.Key
@@ -77,13 +77,16 @@ func (g *gateway) update(r *Relay, nonce string, m Command) Answer {
 		if verified != "reachable" && verified != "pair_enable_required" && verified != "pair_legacy_consent_required" {
 			return bad(verified)
 		}
-		if g.saveConnection(c) != nil {
+		if err := g.saveConnection(c); err != nil {
+			if err == errVault {
+				return bad("pair_vault_unavailable")
+			}
 			return bad("storage_failed")
 		}
 		if r.configure(c) != nil {
 			return bad("invalid_revision")
 		}
-		if isEnrollment(c.Key) {
+		if isEnrollment(c.Key) || isShared(c.Key) {
 			g.direct.Store(false)
 		}
 		r.recordRemote(c.Revision, verified)

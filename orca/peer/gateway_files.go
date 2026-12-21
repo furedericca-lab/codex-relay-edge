@@ -53,11 +53,26 @@ type connection struct {
 	Key      string `json:"key"`
 }
 
+const sharedVaultRef = "shared-vault:"
+
+func (g *gateway) connectionVault() enrollmentVault {
+	if g.enroll != nil && g.enroll.vault != nil {
+		return g.enroll.vault
+	}
+	return osEnrollmentVault{}
+}
 func (g *gateway) saveConnection(c Config) error {
-	if !keyRE.MatchString(c.Key) {
+	if !configuredKey(c.Key) {
 		return errBad
 	}
-	data, err := json.MarshalIndent(connection{Endpoint: c.Remote, Key: c.Key}, "", "  ")
+	value := c.Key
+	if isShared(value) {
+		value = sharedVaultRef + digest([]byte(c.Key))
+		if g.connectionVault().put(value, c.Key) != nil {
+			return errVault
+		}
+	}
+	data, err := json.MarshalIndent(connection{Endpoint: c.Remote, Key: value}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -88,13 +103,28 @@ func (g *gateway) loadConnection(setupEndpoint string) (Config, error) {
 	}
 	c.Remote, err = cliEndpoint(pair.Endpoint)
 	c.Key = pair.Key
-	if err != nil || !c.valid() || !keyRE.MatchString(c.Key) {
+	if strings.HasPrefix(pair.Key, sharedVaultRef) {
+		if len(pair.Key) != len(sharedVaultRef)+64 {
+			return c, errBad
+		}
+		c.Key, err = g.connectionVault().get(pair.Key)
+		if err != nil || !isShared(c.Key) || sharedVaultRef+digest([]byte(c.Key)) != pair.Key {
+			return Config{}, errVault
+		}
+	} else if !keyRE.MatchString(pair.Key) {
+		return Config{}, errBad
+	}
+	if !c.valid() || !configuredKey(c.Key) {
 		return c, errBad
 	}
 	return c, nil
 }
 
 func loadGateway(dir, remote string) (*Relay, error) {
+	return loadGatewayWithVault(dir, remote, osEnrollmentVault{})
+}
+
+func loadGatewayWithVault(dir, remote string, vault enrollmentVault) (*Relay, error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, err
 	}
@@ -102,6 +132,7 @@ func loadGateway(dir, remote string) (*Relay, error) {
 		return nil, err
 	}
 	g := &gateway{dir: dir}
+	g.enroll = &autoEnrollment{store: g, vault: vault, trusted: originHTTP{sessions: tls.NewLRUClientSessionCache(8), pool: &originPool{}}}
 	mode, err := g.read("mode")
 	if err != nil || (mode != "" && mode != "compressed" && mode != "direct") {
 		return nil, errBad
@@ -110,8 +141,7 @@ func loadGateway(dir, remote string) (*Relay, error) {
 	if err != nil || c.Key == "" && mode == "compressed" {
 		return nil, errBad
 	}
-	g.direct.Store(mode != "compressed" && !isEnrollment(c.Key))
-	g.enroll = &autoEnrollment{store: g, vault: osEnrollmentVault{}, trusted: originHTTP{sessions: tls.NewLRUClientSessionCache(8), pool: &originPool{}}}
+	g.direct.Store(mode != "compressed" && !isEnrollment(c.Key) && !isShared(c.Key))
 	// Migrate a pre-0.2.2 connection just once. Restarting a fresh, unverified installation
 	// does not convert it into a legacy authorization.
 	migrated, x := g.read("pair-migration-v1")
@@ -119,7 +149,7 @@ func loadGateway(dir, remote string) (*Relay, error) {
 		return nil, x
 	}
 	if migrated == "" {
-		if c.Key != "" && mode != "" && !isEnrollment(c.Key) {
+		if c.Key != "" && mode != "" && !isEnrollment(c.Key) && !isShared(c.Key) {
 			if x = g.store("legacy-authorization", enrollmentBinding(c)); x != nil {
 				return nil, x
 			}
@@ -135,6 +165,7 @@ func loadGateway(dir, remote string) (*Relay, error) {
 		return nil, err
 	}
 	r.gateway = g
+	g.enroll.sharedClient = r.client
 	return r, nil
 }
 

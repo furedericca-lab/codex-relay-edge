@@ -2,13 +2,13 @@
 
 **English** · [Traditional Chinese](README.zh.md)
 
-**RS 0.2.4 · Orca 0.2.4**
+**RS 0.2.5 · Orca 0.2.5 source**
 
 Codex Relay Edge compresses Codex requests and streamed responses between your computer and Codex Proxy RS. Switch compression on or off in Orca without interrupting a reply. If the RS plugin is already enabled, [start with the client](#2-install-the-orca-plugin-on-your-computer).
 
 ## Packages
 
-**Download [RS and Orca 0.2.4](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.4).** Use 0.2.4 on both ends for inner encryption. The Orca ZIP includes the desktop panel and the [headless CLI](#wsl-and-headless-terminals). In WSL, use the Linux ZIP for your distribution's architecture.
+**Download [RS and Orca 0.2.4](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.4).** These are the published 0.2.4 packages. Same-URL protected pairing requires 0.2.5 on both ends; use the [release list](https://github.com/furedericca-lab/codex-relay-edge/releases) or build the 0.2.5 source. The Orca ZIP includes the desktop panel and the [headless CLI](#wsl-and-headless-terminals). In WSL, use the Linux ZIP for your distribution's architecture.
 
 | Install on | Platform | Package |
 | --- | --- | --- |
@@ -34,11 +34,18 @@ Requirements: Codex Proxy RS **v3.68.0-rc.1+**, Linux x64 and **glibc 2.34+**.
 
 **Off is the default.** Leave it off to keep using the existing RS URL, relay key, compression and HTTPS. Existing clients do not need to change their settings.
 
-If your RS already has a verified setup for encrypted pairing:
+For 0.2.5 and later, encrypted pairing uses the same HTTPS URL and port. A TLS-terminating CDN forwards the protected exchange without receiving the pairing secret.
 
-1. In **Plugins → Codex Relay Edge → Settings**, choose **Standard** or **Forward Secrecy**.
-2. In Orca, keep the saved RS URL and relay key. Under **Connection Settings**, select **Verify and enable encrypted connection** once on each computer.
-3. Check the inner-encryption status before sending a request. If pairing cannot be verified, keep encryption **Off** for ordinary compressed HTTPS, or ask your server administrator to check the setup.
+1. Keep RS encryption **Off** and stop the old Orca relay from its panel before upgrading both packages. Keep the original RS **relay-key** unchanged for Off compatibility. Open **Plugins → Codex Relay Edge → Relay protection → Prepare a pairing key on the RS host**. It shows the command for the installed binary, instance directory and service UID. Run it only in a trusted shell on that RS host or container, with the service UID shown. The equivalent command when using the extracted server archive is:
+
+   ```sh
+   ./bin/relay-edge --provision-pairing-key YOUR_RS_INSTANCE_ID
+   ```
+
+   The instance ID is the plugin configuration ID (visible in the **Relay protection** page URL after `/plugins/`). If you already configured an `inner-state-dir`, pass its absolute path as the final argument. The command displays the existing or newly stored `cre3.` key in the terminal; rerunning it does not rotate a key. Keep it private. Do not enter it in the RS web admin or send it through a channel you do not trust.
+2. Select **Standard** or **Forward Secrecy** in **Plugins → Codex Relay Edge → Settings**. The server will keep the current tier if the necessary pairing identity has not been provisioned.
+3. In Orca 0.2.5, keep the URL and replace the value in the existing **Pairing Key** box with the `cre3.` value. Click **Enable encrypted connection** once per device. The saved key uses the system vault. No additional URL, key field, DNS record, or listening port is needed.
+4. Confirm a completed encrypted request. Clients that use only the old key work while RS is **Off** and cannot send model requests while protection is required. Once the new key exists, its protected modes do not accept enrollment through the old separate origin. To roll back, set RS to **Off** and restore the old relay key in Orca 0.2.5. Verify a request and stop the gateway before restoring the previous packages. Keep the private state for a future upgrade.
 
 | RS policy | Behavior |
 | --- | --- |
@@ -118,7 +125,7 @@ This foreground command does not enroll or track the trusted encryption policy; 
 python3 orca/package.py --target linux-x64
 ```
 
-For Linux x64, extract `dist/codex-relay-edge-orca-0.2.4-linux-x64.zip` for [Step 2](#2-install-the-orca-plugin-on-your-computer).
+For Linux x64, extract `dist/codex-relay-edge-orca-0.2.5-linux-x64.zip` for [Step 2](#2-install-the-orca-plugin-on-your-computer).
 
 **RS:** On Linux x64, install Rust 1.99.1, a C compiler, Git, Python 3 and binutils. The packaging script runs the Rust tests and verifies the archive.
 
@@ -127,7 +134,7 @@ git clone --depth 1 --branch v3.68.0-rc.1 https://github.com/zyycn/codex-proxy-r
 RS_SRC=/tmp/rs-release ./scripts/package.sh
 ```
 
-Packages and checksums are written to `dist/`. To publish, maintainers can run [Release RS and Orca](https://github.com/furedericca-lab/codex-relay-edge/actions/workflows/release.yml) manually on `main`, using a numeric tag for the RS version (`0.2.4` for RS `0.2.4`) or an `orca-` tag for the Orca version (for example, `orca-0.2.4`). Both builds must pass before publication. Releases are stable by default; select **Pre-release** only when needed. Uncheck **Publish to GitHub Releases** for a build-only run.
+Packages and checksums are written to `dist/`. To publish, maintainers can run [Release RS and Orca](https://github.com/furedericca-lab/codex-relay-edge/actions/workflows/release.yml) manually on `main`, using a numeric tag for the RS version (`0.2.5` for RS `0.2.5`) or an `orca-` tag for the Orca version (for example, `orca-0.2.5`). Both builds must pass before publication. Releases are stable by default; select **Pre-release** only when needed. Uncheck **Publish to GitHub Releases** for a build-only run.
 
 ## Relay behavior
 

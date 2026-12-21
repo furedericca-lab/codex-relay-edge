@@ -3,7 +3,7 @@
   "name": "relay-edge",
   "displayName": "Codex Relay Edge",
   "publisher": "decision-service",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "Host-scoped zstd-r1 relay for /v1/compress and its descendants; model authorization stays with the gateway.",
   "license": "Apache-2.0",
   "engines": {
@@ -52,7 +52,7 @@
         "type": "string",
         "pattern": "^cre2\\.[A-Za-z0-9_-]{86}$",
         "title": "inner-key",
-        "description": "留空即可。已儲存的金鑰會保留，新金鑰由 RS 管理。 Leave blank. RS retains saved keys and manages new ones."
+        "description": "僅保留既有前向保密金鑰。不要在此貼上 cre3. 配對金鑰。 Legacy Forward Secrecy key only. Do not enter a cre3. pairing key here."
       },
       "inner-policy": {
         "type": "string",
@@ -64,11 +64,6 @@
         "default": "關閉",
         "title": "內層加密",
         "description": "預設關閉；壓縮照常使用。 Off keeps compression enabled."
-      },
-      "pair-origin-trusted-bearer": {
-        "type": "boolean",
-        "title": "認證金鑰未暴露 / Admission key not exposed",
-        "description": "只在確認金鑰未經不可信的 TLS 中轉時選「是」。 Select Yes only if the key was not exposed."
       }
     },
     "required": [
@@ -98,6 +93,11 @@
       "^pair-origin-key$": {
         "type": "string",
         "title": "Dedicated pairing TLS private key (owner-only PEM path)"
+      },
+      "^pair-origin-trusted-bearer$": {
+        "type": "boolean",
+        "title": "Legacy separate-origin verification",
+        "description": "Retained for an existing separately terminated pairing origin. Not used by same-URL pairing."
       }
     }
   },

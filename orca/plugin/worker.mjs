@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url'
 
 import {currentTarget,userGateway} from './native.mjs'
 
-export const VERSION='0.2.4'
+export const VERSION='0.2.5'
 const here=path.dirname(fileURLToPath(import.meta.url))
 const profile='codex-relay.config.toml'
 const of=(code)=>Object.assign(new Error(code),{code})
@@ -18,6 +18,7 @@ export function endpoint(input){
  if(u.protocol!=='https:'||!u.hostname||u.username||u.password||u.search||u.hash||!['','/','/v1/compress','/v1/compress/'].includes(u.pathname))throw of('invalid_endpoint')
  return u.origin+'/v1/compress'
 }
+const pairingKey=s=>typeof s==='string'&&/^(?:[A-Za-z0-9_-]{32,128}|cre3\.[A-Za-z0-9_-]{86})$/.test(s)
 export function envName(s){if(!/^[A-Za-z_][A-Za-z0-9_]{0,95}$/.test(s))throw of('invalid_model_env');return s}
 export function profileText(name){return '# Managed by Codex Relay Edge. Select with: codex --profile codex-relay\nmodel_provider = "codex_relay_edge"\n\n[model_providers.codex_relay_edge]\nname = "Codex Relay Edge"\nbase_url = "http://127.0.0.1:8792/v1/compress"\nwire_api = "responses"\nsupports_websockets = false\nenv_key = "'+envName(name)+'"\n'}
 async function checkFile(f){const s=await fs.lstat(f);if(!s.isFile()||s.isSymbolicLink())throw of('file_conflict')}
@@ -80,7 +81,7 @@ export function bridge(orca,io){
    const home=io.home(arg.home||c?.home||'')
    const modelEnv=envName(arg.modelEnv||c?.modelEnv||'OPENAI_API_KEY')
    if(c&&(home!==c.home||modelEnv!==c.modelEnv))throw of('remove_before_changing_profile')
-   if(arg.key&&!/^[A-Za-z0-9_-]{32,128}$/.test(arg.key))throw of('invalid_pair_key')
+   if(arg.key&&!pairingKey(arg.key))throw of('invalid_pair_key')
    const {state}=await control('start',{gateway:true,config:{remote}})
    try{
     if(op==='install'&&state.endpoint!==remote)throw of('endpoint_changed')
@@ -99,7 +100,7 @@ export function bridge(orca,io){
   if(op==='authorizeLegacy'){await control('authorize_legacy',{instance:arg.instance});return result()}
   if(op==='enableEncryption'){await control('enable_encryption',{instance:arg.instance});return result()}
   if(op==='save'){
-   if(!/^[A-Za-z0-9_-]{32,128}$/.test(arg.key||''))throw of('invalid_pair_key')
+   if(!pairingKey(arg.key))throw of('invalid_pair_key')
    const remote=endpoint(arg.remote)
    await control('save_connection',{instance:arg.instance,config:{remote,key:arg.key}})
    return result()

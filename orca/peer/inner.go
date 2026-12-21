@@ -393,12 +393,20 @@ func (b *innerBody) Read(p []byte) (n int, err error) {
 	return n, nil
 }
 func (r *Relay) pairDo(up *http.Request, c Config) (out *http.Response, err error) {
+	// A configuration key must be resolved into a policy-specific credential.
+	// Never send the bootstrap key, even if an alternate caller missed that gate.
+	if isShared(c.Key) {
+		return nil, errInner
+	}
 	if !isEnrollment(c.Key) {
 		res, e := r.client.Do(up)
 		if e == nil {
 			label := "legacy"
-			if mode, _ := r.enrollment().display(c); mode == "off" {
-				label = "off"
+			saved, _ := r.snapshot()
+			if saved.Revision == c.Revision && saved.Remote == c.Remote {
+				if mode, _ := r.enrollment().display(saved); mode == "off" {
+					label = "off"
+				}
 			}
 			r.noteInner(c, label)
 		}

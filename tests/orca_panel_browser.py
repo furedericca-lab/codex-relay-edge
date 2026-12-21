@@ -21,11 +21,11 @@ def run(archive, evidence):
           const original="https://sample.invalid/v1/compress"; let requested=false;
           window.orca = {host:{async call(_, {name,input}) {
             const state={status:'running',hasKey:true,instance:'active',endpoint:original,mode:'compressed',
-             remote:'reachable',version:'0.2.4',supervised:true,streaming:0,waiting:0,total:0,direct:0,
+             remote:'reachable',version:'0.2.5',supervised:true,streaming:0,waiting:0,total:0,direct:0,
              retry:0,events:[],pairPolicy:'unverified'};
             if(name==='enableEncryption') {
               if(JSON.stringify(input)!=='{"instance":"active"}') throw Error("unexpected input");
-              if(!requested) {requested=true; return {output:{ok:false,code:'pair_origin_unverified'}};}
+              if(!requested) {requested=true; return {output:{ok:false,code:'pair_shared_unverified'}};}
               state.pairPolicy='standard'; state.pairNeedsEnable=false;
             }
             return {output:{ok:true,service:true,state,platform:'linux-x64'}};
@@ -39,7 +39,7 @@ def run(archive, evidence):
         btn = p.locator("#enableEncryption")
         expect(btn).to_have_text("驗證並啟用加密連線")
         btn.click()
-        expect(p.locator("#note")).to_contain_text("無法驗證")
+        expect(p.locator("#note")).to_contain_text("未能驗證")
         expect(btn).to_be_enabled()
         if evidence:
             evidence.mkdir(parents=True, exist_ok=True)

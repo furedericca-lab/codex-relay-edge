@@ -234,6 +234,7 @@ type enrollmentFile struct {
 	Medium                 string
 	High                   string `json:"-"`
 	HighInVault            bool
+	Legacy                 string `json:"-"`
 }
 
 // Only the peer owns this state. Status responses contain neither material nor fingerprints.
@@ -257,6 +258,7 @@ type autoEnrollment struct {
 	mu            sync.Mutex
 	store         *gateway
 	trusted       originHTTP
+	sharedClient  *http.Client
 	activeBinding string
 	state         enrollmentFile
 	mode, reason  string
@@ -371,6 +373,10 @@ func (a *autoEnrollment) resolve(ctx context.Context, c Config, use policyUse) p
 	if d, ok := a.cached(b, use); ok {
 		return d
 	}
+	if isShared(c.Key) {
+		d, ttl := a.resolveShared(ctx, c, use, b)
+		return a.record(b, d, ttl)
+	}
 	click := use == policyApprove
 	state, e := a.disk(c)
 	mode, reason := "unverified", ""
@@ -444,14 +450,18 @@ func (a *autoEnrollment) resolve(ctx context.Context, c Config, use policyUse) p
 			}
 		}
 	}
+	return a.record(b, policyDecision{mode, reason, state}, ttl)
+}
+
+func (a *autoEnrollment) record(b string, d policyDecision, ttl time.Duration) policyDecision {
 	a.mu.Lock()
-	a.state = state
+	a.state = d.state
 	a.activeBinding = b
-	a.mode = mode
-	a.reason = reason
+	a.mode = d.mode
+	a.reason = d.reason
 	a.until = time.Now().Add(ttl)
 	a.mu.Unlock()
-	return policyDecision{mode, reason, state}
+	return d
 }
 
 func (a *autoEnrollment) update(ctx context.Context, c Config, click bool) string {
@@ -503,6 +513,9 @@ func (a *autoEnrollment) consentLegacy(ctx context.Context, c Config) string {
 	return a.update(ctx, c, false)
 }
 func (a *autoEnrollment) selectConfig(ctx context.Context, c Config, use policyUse) (Config, string, string) {
+	if isShared(c.Key) && a == nil {
+		return c, "", "pair_shared_unverified"
+	}
 	if a == nil || c.Key == "" || isEnrollment(c.Key) {
 		return c, "", ""
 	}
@@ -511,10 +524,24 @@ func (a *autoEnrollment) selectConfig(ctx context.Context, c Config, use policyU
 		return c, d.mode, d.reason
 	}
 	switch d.mode {
-	case "off", "legacy-unverified":
+	case "off":
+		if isShared(c.Key) {
+			c.Key = d.state.Legacy
+		}
+	case "legacy-unverified":
+		if isShared(c.Key) {
+			return c, d.mode, "pair_shared_unverified"
+		}
 	case "standard":
 		if !d.state.Approved || !validPin(d.state.Medium) {
 			return c, d.mode, "pair_enable_required"
+		}
+		if isShared(c.Key) {
+			admission, e := sharedAdmission(c.Key)
+			if e != nil {
+				return c, d.mode, "pair_shared_unverified"
+			}
+			c.Key = admission
 		}
 		c.Key += "~" + d.state.Medium
 	case "forward-secret":
