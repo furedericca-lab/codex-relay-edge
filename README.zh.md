@@ -8,18 +8,20 @@ Codex Relay Edge 壓縮電腦與 Codex Proxy RS 之間的請求與串流回應�
 
 ## 安裝包
 
-請到 [Releases](https://github.com/furedericca-lab/codex-relay-edge/releases) 下載對應的安裝包。下表是 0.2.2 的檔名；若 Releases 尚無 0.2.2，請使用最新已發佈版本，或[從原始碼建置 0.2.2](#從原始碼建置)。Orca ZIP 包含桌面面板和[無桌面 CLI](#wsl-與無桌面終端)。WSL 請選用發行版架構對應的 Linux ZIP。
+**下載 [RS 與 Orca 0.2.0](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.0)。** 安裝下列套件請看 [0.2.0 說明](https://github.com/furedericca-lab/codex-relay-edge/blob/orca-0.2.0/README.zh.md)。本頁的內層加密需要兩端都是 0.2.2，可先[從原始碼建置](#從原始碼建置)。WSL 請選發行版架構對應的 Linux ZIP。
 
 | 安裝位置 | 平台 | 檔名 |
 | --- | --- | --- |
-| RS 伺服器 | Linux x64 | `codex-relay-edge-0.2.2-x86_64-unknown-linux-gnu.tar.gz` |
-| Orca／CLI | Windows x64 | `codex-relay-edge-orca-0.2.2-windows-x64.zip` |
-| Orca／CLI | Linux x64 | `codex-relay-edge-orca-0.2.2-linux-x64.zip` |
-| Orca／CLI | Linux ARM64 | `codex-relay-edge-orca-0.2.2-linux-arm64.zip` |
+| RS 伺服器 | Linux x64 | [codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.0/codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz) |
+| Orca／CLI | Windows x64 | [codex-relay-edge-orca-0.2.0-windows-x64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.0/codex-relay-edge-orca-0.2.0-windows-x64.zip) |
+| Orca／CLI | Linux x64 | [codex-relay-edge-orca-0.2.0-linux-x64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.0/codex-relay-edge-orca-0.2.0-linux-x64.zip) |
+| Orca／CLI | Linux ARM64 | [codex-relay-edge-orca-0.2.0-linux-arm64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.0/codex-relay-edge-orca-0.2.0-linux-arm64.zip) |
 
-請用對應的 `.sha256` 檔案驗證安裝包。以 Linux x64 用戶端為例，在下載資料夾執行 `sha256sum -c codex-relay-edge-orca-0.2.2-linux-x64.zip.sha256`。Windows 請在 PowerShell 執行 `Get-FileHash .\codex-relay-edge-orca-0.2.2-windows-x64.zip -Algorithm SHA256`，再比對雜湊值。
+從同一個 Release 下載對應的 `.sha256`。以已發行的 Linux x64 用戶端為例，執行 `sha256sum -c codex-relay-edge-orca-0.2.0-linux-x64.zip.sha256`；Windows 則執行 `Get-FileHash .\codex-relay-edge-orca-0.2.0-windows-x64.zip -Algorithm SHA256` 後比對雜湊。自行建置請使用該次建置產生的校驗檔。
 
 ## 1. 在伺服器安裝 RS 插件
+
+以下步驟適用於自行建置的 0.2.2。
 
 需要 Codex Proxy RS **v3.68.0-rc.1 以上**、Linux x64 和 **glibc 2.34 以上**。
 
@@ -56,9 +58,10 @@ RS 設定切換不能收回切換前已獲准並送出的請求。計畫切換�
 
 請在同一個環境執行 **Orca Desktop v1.4.291 以上**和支援獨立命名設定檔的 Codex CLI。使用 WSL 時，請在同一個發行版內執行 Linux 版 Orca 和 Codex。
 
-1. 將[對應平台的 Orca ZIP](#安裝包) 解壓到固定位置，在 **Settings → Plugins → Development folders…** 加入含有 `orca-plugin.json` 的資料夾，確認權限後啟用。
+1. 將[建置好的 0.2.2 Orca ZIP](#從原始碼建置) 解壓到固定位置，在 **Settings → Plugins → Development folders…** 加入含有 `orca-plugin.json` 的資料夾，確認權限後啟用。
 2. 在右側欄開啟 **Codex Relay Edge → 連線設定**，填入第 1 步的 **RS 對端網址**和**配對金鑰**。若使用自訂的 `CODEX_HOME` 或模型金鑰環境變數，請先在 **Codex 選用設定檔** 填寫，再按 **儲存並啟動**。**模型 API 金鑰**留在 Codex，不要貼到面板。
-3. 在啟動環境的 `OPENAI_API_KEY` 或指定的環境變數中提供模型金鑰，執行 `codex --profile codex-relay`。傳送一則短訊息，確認 **最近活動** 出現 **完成**。**測試對端**只驗證配對。
+3. 若 RS 已確認要求加密，在本機按一次 **啟用加密連線**。若 RS 關閉加密，不需啟用。
+4. 在啟動環境的 `OPENAI_API_KEY` 或指定的環境變數中提供模型金鑰，執行 `codex --profile codex-relay`。傳送一則短訊息，確認 **最近活動** 出現 **完成**。**測試對端**只驗證配對。
 
 ## 3. 設定全局接入（選用）
 
@@ -75,18 +78,18 @@ RS 設定切換不能收回切換前已獲准並送出的請求。計畫切換�
    ```
 
    這是 **Codex 的本機入口**，不是面板的 **RS 對端網址**。找不到相符的提供者時，請先使用專用設定檔。
-3. 照常開啟新對話。舊對話等回覆結束後重新開啟一次，或執行 `codex resume`。在同一對話切換壓縮，兩種模式各傳一則訊息，確認「運行負載」的「壓縮」與「普通」計數分別增加。
+3. 照常開啟新對話。舊對話等回覆結束後重新開啟一次，或執行 `codex resume`。RS 關閉內層加密時，可在同一對話切換壓縮，確認「壓縮」和「普通」計數分別增加；RS 要求加密時，則確認串流完成且顯示實際加密狀態。
 
 **撤銷全局接入**：先還原上述設定並重新開啟對話，再停止程序。只想關閉壓縮請按「壓縮關閉」；停止程序會讓仍使用本機入口的對話無法連線。
 
 ### 切換全局壓縮
 
-壓縮按鈕顯示**下一個動作**，目前模式顯示在「全局壓縮」。綠色「運行中」與紅色「已停止」表示本機程序狀態。兩種模式都會保留本機入口 `http://127.0.0.1:8792/v1/compress`。
+壓縮按鈕顯示**下一個動作**，目前模式顯示在「全局壓縮」。綠色「運行中」與紅色「已停止」表示本機程序狀態。RS 要求加密的政策優先；原先儲存的直連偏好不會繞過加密。兩種模式都會保留本機入口 `http://127.0.0.1:8792/v1/compress`。
 
 | 按鈕 | 下一個請求的傳輸方式 |
 | --- | --- |
 | **壓縮開啟** | 壓縮後經 HTTPS 傳送至 RS 的 `/v1/compress/…`。 |
-| **壓縮關閉** | 改用一般 HTTPS 傳送至同一台 RS 的 `/v1/…`，不傳送配對金鑰。 |
+| **壓縮關閉** | RS 關閉加密或明確使用舊版相容連線時，改用一般 HTTPS 至 `/v1/…`，不送中繼認證金鑰。RS 要求加密時不能切到直連。 |
 
 切換適用於**所有已接入這個本機入口的對話**，不會中斷正在接收的回覆。單純安裝插件不會改寫 Codex 預設設定。若要照常啟動 Codex 就能使用按鈕，請先[設定自動啟動與預設入口](orca/README.md#default-routing-and-startup)。原先直接連線的對話只需在設定後重新開啟一次。
 
@@ -101,7 +104,7 @@ RS 設定切換不能收回切換前已獲准並送出的請求。計畫切換�
 | Linux／WSL | `~/.orca/codex-relay-edge/config.json` |
 | Windows | `%USERPROFILE%\.orca\codex-relay-edge\config.json` |
 
-檔案只包含 RS 對端網址（`endpoint`）與配對金鑰（`key`）。請限制檔案存取權限，不要把金鑰放進專案。啟動、還原及移除方式見 [Orca 操作指南](orca/README.md)。
+檔案只包含 RS 對端網址（`endpoint`）與中繼認證金鑰（`key`）。可信配對狀態另外儲存，前向保密的配對憑證只存系統鑰匙圈。請限制檔案存取權限，不要把金鑰放進專案。啟動、還原及移除方式見 [Orca 操作指南](orca/README.md)。
 
 ## WSL 與無桌面終端
 
@@ -152,5 +155,7 @@ RS_SRC=/tmp/rs-release ./scripts/package.sh
 | 最大 SSE 串流間隔（p95） | 5.82 秒 | 11.20 秒 |
 
 流量統計包含封包標頭、丟失封包、重傳和失敗嘗試。以上是中繼服務的歷史實測。
+
+另以 0.2.2 模擬弱網 B，每檔 20 次，標準與關閉都完成 19 次，標準流量較少；但同一案例兩次在首字後停約 1.43 秒，關閉約 40 ms。前向保密的新會話多一次往返，重用已建會話時不需重做握手。
 
 開發驗證：`scripts/verify-inner.sh quick` 執行單元與介面測試；`artifact`、`stock`、`warm`、`policy`、`weaknet` 分別覆蓋封裝相容性、官方主機、熱連線、持續政策流量及弱網效能。依指令提示提供本機測試素材，不需正式服務憑據。

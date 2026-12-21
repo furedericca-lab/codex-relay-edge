@@ -8,18 +8,20 @@ Codex Relay Edge compresses Codex requests and streamed responses between your c
 
 ## Packages
 
-Download the matching package from [Releases](https://github.com/furedericca-lab/codex-relay-edge/releases). The filenames below describe 0.2.2; if it is not listed yet, use the latest release or [build 0.2.2 from source](#build-from-source). The Orca ZIP contains the desktop panel and the [headless CLI](#wsl-and-headless-terminals). For WSL, use the Linux ZIP for your distribution.
+**Download [RS and Orca 0.2.0](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.0).** Use the [0.2.0 instructions](https://github.com/furedericca-lab/codex-relay-edge/blob/orca-0.2.0/README.md) with these packages. The inner encryption described here requires 0.2.2 on both ends; [build 0.2.2 from source](#build-from-source) to use it. In WSL, use the Linux ZIP for your distribution's architecture.
 
 | Install on | Platform | Package |
 | --- | --- | --- |
-| RS server | Linux x64 | `codex-relay-edge-0.2.2-x86_64-unknown-linux-gnu.tar.gz` |
-| Orca / CLI | Windows x64 | `codex-relay-edge-orca-0.2.2-windows-x64.zip` |
-| Orca / CLI | Linux x64 | `codex-relay-edge-orca-0.2.2-linux-x64.zip` |
-| Orca / CLI | Linux ARM64 | `codex-relay-edge-orca-0.2.2-linux-arm64.zip` |
+| RS server | Linux x64 | [codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.0/codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz) |
+| Orca / CLI | Windows x64 | [codex-relay-edge-orca-0.2.0-windows-x64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.0/codex-relay-edge-orca-0.2.0-windows-x64.zip) |
+| Orca / CLI | Linux x64 | [codex-relay-edge-orca-0.2.0-linux-x64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.0/codex-relay-edge-orca-0.2.0-linux-x64.zip) |
+| Orca / CLI | Linux ARM64 | [codex-relay-edge-orca-0.2.0-linux-arm64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.0/codex-relay-edge-orca-0.2.0-linux-arm64.zip) |
 
-Verify the package against its `.sha256` file. For the Linux x64 client, run `sha256sum -c codex-relay-edge-orca-0.2.2-linux-x64.zip.sha256` in the download folder. On Windows, compare the output of `Get-FileHash .\codex-relay-edge-orca-0.2.2-windows-x64.zip -Algorithm SHA256` with the checksum.
+Download the matching `.sha256` from the same release. For the published Linux x64 client, run `sha256sum -c codex-relay-edge-orca-0.2.0-linux-x64.zip.sha256`. On Windows, run `Get-FileHash .\codex-relay-edge-orca-0.2.0-windows-x64.zip -Algorithm SHA256` and compare the digest. For a source build, use its generated checksum.
 
 ## 1. Install the RS plugin on your server
+
+The steps below target the 0.2.2 source build.
 
 Requirements: Codex Proxy RS **v3.68.0-rc.1+**, Linux x64 and **glibc 2.34+**.
 
@@ -38,7 +40,7 @@ RS has one inner-transport selector. It defaults to **Off**. Compression remains
 | `standard` | RFC 9180 HPKE (X25519/HKDF-SHA256/ChaCha20-Poly1305). With a saved public key, the first protected application request uses no additional handshake round trip. No forward-secrecy guarantee for recordings if the old private key leaks. |
 | `forward-secret` | `Noise_NNpsk0_25519_ChaChaPoly_SHA256`, a separate group pairing secret and fresh ephemeral keys per session; one extra cold round trip, no early application data. Established lanes are reused. |
 
-**Configure the direct pairing origin once per RS.** For data endpoint `https://HOST/v1/compress`, provision DNS-only `relay-pair.HOST`, port `9443`, directly to this RS. Give it a publicly trusted TLS 1.3 certificate whose **only DNS SAN is that exact name**, with its private key held on RS, outside the CDN. In plugin settings configure `inner-public-endpoint`, `pair-origin-listen` (for example `0.0.0.0:9443`), `pair-origin-cert` (PEM chain) and `pair-origin-key` (absolute path, private key mode `0600`). A CDN certificate, wildcard certificate, system-added CA or redirected endpoint cannot replace the direct origin. Someone legitimately controlling that exact name and its publicly trusted certificate at first registration can impersonate it; pairing requires independent DNS/certificate control. After registration Orca also pins the public key.
+**Configure the direct pairing origin once per RS.** For data endpoint `https://HOST/v1/compress`, provision DNS-only `relay-pair.HOST`, port `9443`, directly to this RS. Give it a publicly trusted TLS 1.3 certificate whose **only DNS SAN is that exact name**, with its private key held on RS, outside the CDN. In plugin settings configure `inner-public-endpoint`, `pair-origin-listen` (for example `0.0.0.0:9443`), `pair-origin-cert` (PEM chain) and `pair-origin-key` (absolute path, private key mode `0600`). Keep that hostname and its certificate private key outside the CDN. The client rejects wildcard certificates, system-added CAs and redirects. Someone legitimately controlling that exact name and its publicly trusted certificate at first registration can impersonate it; pairing requires independent DNS/certificate control. After registration Orca also pins the public key.
 
 `pair-origin-trusted-bearer` acknowledges this deployment's **unexposed** admission credential, not an encryption switch. Replace a credential already visible to an untrusted TLS intermediary **before** enabling any new pairing. Legacy/off traffic may expose the original bearer again; never reuse a known exposed credential for further enrollment. RS cannot determine who saw it historically. High mode needs a separate random `inner-key` on RS (generate once with the plugin binary's `--generate-inner-key`); it is never the admission bearer. This plugin instance represents one authorization group: do not reuse credentials across accounts, independent RS deployments or uncoordinated replicas.
 
@@ -50,7 +52,7 @@ Orca can reuse a verified **protected** policy for up to 40 seconds and renews i
 
 A pre-upgrade legacy profile continues when there is no pairing DNS entry, shown as **unverified legacy**. On a fresh installation with a known old RS, explicitly confirm the legacy-only connection after discovery reports no entry. The exception is bound to the saved URL and credential. It cannot override a recorded identity, a TLS verification failure, or a protected policy. Never send confidential data over a new/unverified route.
 
-A server change cannot recall a request already authorized and dispatched; verify the new protected policy before resuming sensitive traffic during a planned switch. Old clients are rejected by the relay when protection is enforced but may already have sent their request to the data-plane TLS terminator. Ordinary `/v1/*` requests from clients outside this gateway are outside the plugin's scope. The second Orca status line reports the last observed algorithm; RS shows the configured tier and last authenticated request.
+A server change cannot recall a request already authorized and dispatched; verify the new protected policy before resuming sensitive traffic during a planned switch. Old clients are rejected by the relay when protection is enforced but may already have sent their request to the data-plane TLS terminator. Ordinary `/v1/*` requests from clients outside this gateway are outside the plugin's scope. Orca reports the verified RS policy separately from the last observed transport. RS shows the configured policy and the last authenticated request.
 
 Keep the recipient identity, public marker and replay journal in `inner-state-dir` on a durable local disk; back them up/restore them together. Inconsistent state is rejected. The journal protects one RS instance across restarts. The historical compression measurements below do not characterize encrypted traffic.
 
@@ -58,9 +60,10 @@ Keep the recipient identity, public marker and replay journal in `inner-state-di
 
 Run Orca Desktop **v1.4.291+** and a Codex CLI with named profiles in the same environment. For WSL, run Linux Orca and Codex in the same distribution. The panel uses Traditional Chinese; this guide gives the controls in English.
 
-1. Extract the [Orca ZIP](#packages) for your platform to a permanent location. In **Settings → Plugins → Development folders…**, add the folder containing `orca-plugin.json`, review the permissions and enable the plugin.
+1. Build the [0.2.2 Orca ZIP](#build-from-source) for your platform and extract it to a permanent location. In **Settings → Plugins → Development folders…**, add the folder containing `orca-plugin.json`, review the permissions and enable the plugin.
 2. In the right sidebar, open **Codex Relay Edge → Connection Settings**. Enter the RS endpoint and the **pairing key** from Step 1. If you use a custom `CODEX_HOME` or model key variable, set it under **Codex Profile** first. Press **Save and Start**. Keep the **model API key** in Codex, not in this form.
-3. Run `codex --profile codex-relay` with the model key in `OPENAI_API_KEY` or your selected variable. Send a short message and check for **Completed** in **Recent Activity**. **Test Endpoint** only verifies pairing.
+3. If the verified RS policy requires encryption, select **Enable encrypted connection** once on this device. With encryption off, no activation is required.
+4. Run `codex --profile codex-relay` with the model key in `OPENAI_API_KEY` or your selected variable. Send a short message and check for **Completed** in **Recent Activity**. **Test Endpoint** only verifies pairing.
 
 ## 3. Use the gateway by default (optional)
 
@@ -77,7 +80,7 @@ Run Orca Desktop **v1.4.291+** and a Codex CLI with named profiles in the same e
    ```
 
    This is the **Codex local URL**, not the panel’s **RS endpoint**. If there is no matching provider, use the dedicated profile.
-3. Launch normally. For older conversations, wait for the reply to finish and reopen once or use `codex resume`. Send a message in each mode in the same conversation. Under **Request Statistics**, check that the **Compressed** and **Uncompressed** counts each increase by one.
+3. Launch normally. For older conversations, wait for the reply to finish and reopen once or use `codex resume`. With RS encryption off, send a message in each mode in the same conversation and confirm that **Compressed** and **Uncompressed** each increase by one. With Standard or Forward Secrecy required, verify a successful protected request instead.
 
 **Undo:** Restore the original provider settings and reopen conversations before stopping the gateway. To disable compression only, use **Disable Compression**. Stopping the gateway disconnects clients still using the local URL.
 
@@ -88,9 +91,9 @@ Read the current mode under **Global Compression**. The button shows the **next 
 | Button | What the next request uses |
 | --- | --- |
 | **Enable Compression** | Compressed HTTPS to RS `/v1/compress/…`. |
-| **Disable Compression** | Ordinary HTTPS to the same RS host at `/v1/…`, without the pairing key. |
+| **Disable Compression** | When RS encryption is off or using an explicitly trusted legacy setup, use ordinary HTTPS to `/v1/…` without the relay credential. Unavailable when RS requires encryption. |
 
-The switch affects **every conversation already using this gateway**. It does not interrupt a reply in progress. Installing the plugin alone does not change your default provider. To use your usual Codex launch, [configure startup and the default provider](orca/README.md#default-routing-and-startup). Resume previously direct conversations once after that change.
+The switch affects **every conversation already using this gateway**. RS-required encryption takes precedence, so a saved direct preference cannot bypass it. It does not interrupt a reply in progress. Installing the plugin alone does not change your default provider. To use your usual Codex launch, [configure startup and the default provider](orca/README.md#default-routing-and-startup). Resume previously direct conversations once after that change.
 
 The gateway remembers the last mode. After a reboot, press **Start Process** unless you configured automatic startup. Use **Disable Compression** to turn off compression; pressing **Stop Process** twice stops the gateway and interrupts connected clients.
 
@@ -103,7 +106,7 @@ While the gateway is running, open **Connection Settings**. Update the **RS Endp
 | Linux / WSL | `~/.orca/codex-relay-edge/config.json` |
 | Windows | `%USERPROFILE%\.orca\codex-relay-edge\config.json` |
 
-The file contains only the RS endpoint and pairing key (`endpoint` and `key`). Keep it private and outside your project. See the [Orca guide](orca/README.md) for startup, recovery and removal.
+The file contains only the RS endpoint and admission credential (`endpoint` and `key`). Enrollment state is separate, and the Forward Secrecy credential is held in the OS vault. Keep it private and outside your project. See the [Orca guide](orca/README.md) for startup, recovery and removal.
 
 ## WSL and headless terminals
 
@@ -154,5 +157,7 @@ In a separate simulated **200 ms RTT / 30% packet-loss** test with the same synt
 | Maximum SSE gap (p95) | 5.82 s | 11.20 s |
 
 The network counts include headers, lost packets, retransmissions and failed attempts. These are historical measurements of the relay service.
+
+In a separate 0.2.2 weak-network simulation (profile B, 20 attempts per mode), Standard and Off each completed 19 requests. Standard used less traffic in that run; the same test case twice paused for about 1.43 seconds after the first text, versus about 40 ms with Off. Forward Secrecy adds one round trip on a new session; reuse avoids that handshake on subsequent requests.
 
 Developer checks: `scripts/verify-inner.sh quick` runs unit and UI tests; `artifact`, `stock`, `warm`, `policy`, and `weaknet` exercise local packaged compatibility, continuous control traffic and paired performance. Run each with its indicated fixture inputs; no production credentials are needed.

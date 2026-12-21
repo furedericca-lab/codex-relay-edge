@@ -2,11 +2,11 @@
 
 [English overview](../README.md) · [Chinese overview](../README.zh.md) · [Build the ZIP](#build-and-verification)
 
-For the operator's direct origin requirements, see [inner transport setup](../README.md#optional-protect-traffic-inside-https). Keep your existing URL and bearer. Under **Connection Settings**, the peer verifies the RS policy separately. If RS requires a protected tier, choose **Enable encrypted connection** once per device. No manual key paste, separate algorithm selector, or per-device registration in RS is needed. The second status line reports the last actual protected transmission. After quitting/reopening or restarting the computer, starting the same peer reuses its saved enrollment and negotiates a fresh live session. A new installation needs its own one-time click. When installing against a known legacy-only RS, explicitly authorize legacy HTTPS after discovery reports no pairing record; this cannot override a trusted pin or TLS error.
+This guide covers the **0.2.2 source version**. For the [published 0.2.0 packages](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.0), use the [matching install guide](https://github.com/furedericca-lab/codex-relay-edge/blob/orca-0.2.0/orca/README.md). For 0.2.2, [build the ZIP](#build-and-verification) and install the matching RS plugin to use inner encryption. One local gateway serves all connected conversations:
+
+For the operator's direct origin requirements, see [inner transport setup](../README.md#optional-protect-traffic-inside-https). Keep your existing URL and bearer. Under **Connection Settings**, the peer verifies the RS policy separately. If RS requires a protected tier, choose **Enable encrypted connection** once per device. No manual key paste, separate algorithm selector, or per-device registration in RS is needed. The second status line reports the last observed transport; the verified RS policy is shown separately. After quitting/reopening or restarting the computer, starting the same peer reuses its saved enrollment and negotiates a fresh live session. A new installation needs its own one-time click. When installing against a known legacy-only RS, explicitly authorize legacy HTTPS after discovery reports no pairing record; this cannot override a trusted pin or TLS error.
 
 The standard tier stores the RS public identity in private local state. The high-tier credential never enters the desktop config file: Windows uses Credential Manager, Linux uses the login collection of the Secret Service API. Unlock the vault before using high mode. Headless WSL without Secret Service cannot persist a high-tier enrollment; the peer reports this rather than falling back to a plaintext secret file. An unavailable or changed control identity blocks a protected route. High pairing is shared within this RS authorization group only; independent RS deployments need independent credentials.
-
-**Orca 0.2.2** uses one local gateway for all connected conversations. Choose how Codex connects to it:
 
 | Setup | How to start Codex | What the panel controls |
 | --- | --- | --- |
@@ -18,34 +18,37 @@ Use only one process on `127.0.0.1:8792`. Run Orca, the gateway and Codex in the
 
 ## Install and use
 
-1. Use Orca Desktop **v1.4.291+**, a Codex CLI with named profile support and a configured [RS plugin](../README.md#1-install-the-rs-plugin-on-your-server). Extract the [Orca ZIP for your platform](../README.md#packages) to a permanent location.
+The panel uses Traditional Chinese. Control names below are English translations.
+
+1. Use Orca Desktop **v1.4.291+**, a Codex CLI with named profile support and a configured [RS plugin](../README.md#1-install-the-rs-plugin-on-your-server). Build the [0.2.2 ZIP for your platform](#build-and-verification) and extract it to a permanent location.
 2. Open **Settings → Plugins → Development folders…**, add the extracted folder containing `orca-plugin.json`, review the worker permissions and enable the plugin. Do not load the unbuilt `orca/plugin` directory.
-3. In the right sidebar, open **Codex Relay Edge → 連線設定**. Enter your **RS 對端網址** (`https://YOUR-RS-HOST` or `https://YOUR-RS-HOST/v1/compress`) and **配對金鑰** (the RS plugin’s `relay-key`). Do not enter your model API key.
-4. If needed, expand **Codex 選用設定檔** before the first start. Enter the **name** of your model key environment variable (default `OPENAI_API_KEY`) and your absolute `CODEX_HOME` if nonstandard. Press **儲存並啟動**. The panel creates `codex-relay.config.toml` in that home without replacing an edited profile.
-5. With your model API key available in the launch environment, choose **用專用設定檔開 Codex** in a local workspace or run `codex --profile codex-relay`. Send a short message. **測試對端** checks the pairing key only; a streamed answer and **完成** in **最近活動** verify the model request.
+3. In the right sidebar, open **Codex Relay Edge → Connection Settings**. Enter your **RS Endpoint** (`https://YOUR-RS-HOST` or `https://YOUR-RS-HOST/v1/compress`) and **Pairing Key** (the RS plugin’s `relay-key`). Do not enter your model API key.
+4. If needed, expand **Codex Profile** before the first start. Enter the **name** of your model key environment variable (default `OPENAI_API_KEY`) and your absolute `CODEX_HOME` if nonstandard. Press **Save and Start**. The panel creates `codex-relay.config.toml` in that home without replacing an edited profile.
+5. If the verified RS policy requires encryption, select **Enable encrypted connection** once. No activation is needed when it is off.
+6. With your model API key available in the launch environment, choose **Open Codex with Dedicated Profile** in a local workspace or run `codex --profile codex-relay`. Send a short message. **Test Endpoint** checks the pairing key only; a streamed answer and **Completed** in **Recent Activity** verify the model request.
 
 The first successful setup enables compression for the dedicated profile. To resume an existing conversation through that profile, use `codex resume --profile codex-relay`. The regular `codex` command still uses your default provider.
 
 ### Compression and process controls
 
-The **全局壓縮** row describes the current mode. The compression button names the **next action**:
+The **Global Compression** row describes the current mode. The compression button names the **next action**:
 
 | Current status | Button | Result for subsequent requests |
 | --- | --- | --- |
-| **已開啟 · 壓縮傳輸** | **壓縮關閉** | Ordinary HTTPS to `/v1/…` on the same RS host, without relay credentials. |
-| **已關閉 · 普通 HTTPS** | **壓縮開啟** | Verify pairing, then compress requests and responses over `/v1/compress/…`. |
+| **On · Compressed** | **Disable Compression** | Ordinary HTTPS to `/v1/…` without relay credentials, only when encryption is off or using an explicitly trusted legacy setup. |
+| **Off · Ordinary HTTPS** | **Enable Compression** | Verify pairing, then compress requests and responses over `/v1/compress/…`. |
 
-All conversations using the local gateway share the setting. A request already in progress finishes on its original route. Switching does not replay it, restart Codex or erase history. **壓縮關閉** leaves the listener running.
+All conversations using the local gateway share the setting. If RS requires encryption, direct mode is unavailable; a previously saved direct preference cannot bypass the protected relay. A request already in progress finishes on its original route. Switching does not replay it, restart Codex or erase history. **Disable Compression** leaves the listener running.
 
-The green **運行中** and red **已停止** badges show whether the local process is running, independently of compression. Press **停止程序** twice within seven seconds to stop the process. This interrupts connected clients. Press **啟動程序** to restart it with the saved mode.
+The green **Running** and red **Stopped** badges show whether the local process is running, independently of compression. Press **Stop Process** twice within seven seconds to stop the process. This interrupts connected clients. Press **Start Process** to restart it with the saved mode.
 
-Closing the panel does not stop the gateway. After a reboot, press **啟動程序** to restore the last saved mode unless you configured [automatic startup](#default-routing-and-startup).
+Closing the panel does not stop the gateway. After a reboot, press **Start Process** to restore the last saved mode unless you configured [automatic startup](#default-routing-and-startup).
 
-**運行負載** counts requests since the gateway started. **正文節省** compares original and transmitted body bytes across **both** modes. It excludes headers, TLS and other network overhead. During requests it keeps the last settled percentage, including after reopening the panel. A dash means no settled body totals yet. Switching modes does not reset the counters.
+**Runtime Load** counts requests since the gateway started. **Body Savings** compares original and transmitted body bytes across **both** modes. It excludes headers, TLS and other network overhead. During requests it keeps the last settled percentage, including after reopening the panel. A dash means no settled body totals yet. Switching modes does not reset the counters.
 
 ### Change the RS endpoint or pairing key
 
-While running, open **連線設定**. Edit **RS 對端網址** or leave it unchanged for a key rotation. Enter the pairing key again (32–128 ASCII letters, digits, hyphens or underscores) and press **應用並儲存**. Only use a trusted HTTPS host: subsequent requests in **both modes** send model credentials and conversation content there. The pairing probe uses the entered key, not the model API key. It does not verify model access.
+While running, open **Connection Settings**. Edit **RS Endpoint** or leave it unchanged for a key rotation. Enter the pairing key again (32–128 ASCII letters, digits, hyphens or underscores) and press **Apply and Save**. Only use a trusted HTTPS host: subsequent requests in **both modes** send model credentials and conversation content there. The pairing probe uses the entered key, not the model API key. It does not verify model access.
 
 Failed verification leaves the saved pair and mode intact. Success switches the next request without interrupting active streams. The verified endpoint persists across restarts. The panel never displays the stored key.
 
@@ -54,7 +57,7 @@ Failed verification leaves the saved pair and mode intact. Success switches the 
 | Linux / WSL | `~/.orca/codex-relay-edge/config.json` |
 | Windows | `%USERPROFILE%\.orca\codex-relay-edge\config.json` |
 
-The desktop plugin stores **`config.json`** as plaintext in your home directory. Keep the directory private and out of sync folders. Linux and WSL use directory mode `0700` and file mode `0600`; on Windows restrict access to your user profile. The file contains only `endpoint` (HTTPS RS URL) and `key` (pairing key). The compression switch stays in `mode`. The gateway reads the connection only from `config.json` after setup. Missing or invalid credentials prevent normal startup.
+The desktop plugin stores **`config.json`** as plaintext in your home directory. Keep the directory private and out of sync folders. Linux and WSL use directory mode `0700` and file mode `0600`; on Windows restrict access to your user profile. The file contains only `endpoint` (HTTPS RS URL) and `key` (pairing key). The compression switch stays in `mode`. Trusted enrollment state is stored separately; the Forward Secrecy credential stays in the OS vault. The gateway reads the connection only from `config.json` after setup. Missing or invalid credentials prevent normal startup.
 
 ## Default routing and startup
 
@@ -62,7 +65,7 @@ The plugin does not rewrite the default Codex configuration or create a login se
 
 ### 1. Start the installed gateway with your user session
 
-After the initial panel setup, wait for active replies to finish. Press **停止程序** twice before starting a supervisor. Use the installed binary, not another copy from the ZIP. Run it under the same user as Orca with `gateway`. The gateway reads the saved key and mode. The panel can start and stop the enabled Linux user service shown below. Manage other supervisors, including Windows logon tasks, with their own tools.
+After the initial panel setup, wait for active replies to finish. Press **Stop Process** twice before starting a supervisor. Use the installed binary, not another copy from the ZIP. Run it under the same user as Orca with `gateway`. The gateway reads the saved key and mode. The panel can start and stop the enabled Linux user service shown below. Manage other supervisors, including Windows logon tasks, with their own tools.
 
 **Linux / WSL:** On systems with a systemd user manager, create `~/.config/systemd/user/codex-relay-edge.service`. Use `linux-arm64` instead of `linux-x64` on ARM64.
 
@@ -88,7 +91,7 @@ systemctl --user enable --now codex-relay-edge.service
 systemctl --user status codex-relay-edge.service
 ```
 
-This starts with the user manager; it does not boot WSL. **停止程序** stops the service without disabling future automatic startup. Without a supervisor, press **啟動程序** after login.
+This starts with the user manager; it does not boot WSL. **Stop Process** stops the service without disabling future automatic startup. Without a supervisor, press **Start Process** after login.
 
 **Windows:** For an optional per-user logon task, use these separate fields:
 
@@ -97,7 +100,7 @@ This starts with the user manager; it does not boot WSL. **停止程序** stops 
 
 ### 2. Point the default provider at the local gateway
 
-Check that the gateway owns port 8792 and that **測試對端** succeeds. Back up your private `$CODEX_HOME/config.toml` (default `~/.codex/config.toml`). In the **existing Responses provider for the same RS host** (`[model_providers.<id>]`), update these fields without duplicating them:
+Check that the gateway owns port 8792 and that **Test Endpoint** succeeds. Back up your private `$CODEX_HOME/config.toml` (default `~/.codex/config.toml`). In the **existing Responses provider for the same RS host** (`[model_providers.<id>]`), update these fields without duplicating them:
 
 ```toml
 base_url = "http://127.0.0.1:8792/v1/compress"
@@ -110,19 +113,19 @@ Use HTTP/SSE with WebSockets disabled. Keep the provider name, authentication, e
 
 New conversations using that provider now use the local gateway without `--profile`. For conversations opened before the change, let the current reply finish, then reopen the conversation or use `codex resume` to select it. After that, switching modes requires no reload. Profiles with their own remote URL and other Codex homes remain separate.
 
-Send a short message, switch modes, then send another in the **same conversation**. Check the **普通** and **壓縮** counts in **運行負載**. Restore your preferred mode afterward.
+With RS encryption off, send a short message, switch modes, then send another in the **same conversation**. Check the **Ordinary** and **Compressed** counts in **Runtime Load**. With encryption required, confirm the protected status and a streamed reply instead.
 
 ## Recovery and removal
 
 - **No activity:** Check whether the conversation uses the local provider. Verify the Codex home, selected profile and host. A successful pairing test does not count as a model request.
 - **Port 8792 occupied:** Identify its owner before sending requests. Do not start a second peer or kill a process by guessed PID.
-- **Return to direct Codex access:** Restore the original provider URL and reopen affected sessions **before** stopping the gateway. If you only want to disable compression, use **壓縮關閉** instead.
+- **Return to direct Codex access:** Restore the original provider URL and reopen affected sessions **before** stopping the gateway. If you only want to disable compression, use **Disable Compression** instead.
 - **Orca unavailable:** For a panel-managed gateway, run the installed `codex-relay-peer stop` as the same user. For a supervised gateway, use the service manager.
-- **Remove the plugin:** For a supervised gateway, disable its user service or logon task first. Once the supervisor is stopped, or if you started the gateway from the panel, choose **本機程序 → 移除專用設定** twice to confirm. Remove the development folder in Orca. An edited profile and the connection file are not automatically deleted.
+- **Remove the plugin:** For a supervised gateway, disable its user service or logon task first. Once the supervisor is stopped, or if you started the gateway from the panel, choose **Local Process → Remove Dedicated Configuration** twice to confirm. Remove the development folder in Orca. An edited profile and the connection file are not automatically deleted.
 
 ## Headless CLI
 
-Use this **instead of** the panel or supervised gateway. Extract the ZIP where Codex runs. For WSL, use the Linux ZIP for that distribution. From `codex-relay-edge/bin`, run:
+Use this **instead of** the panel or supervised gateway, only with RS encryption off or on a trusted legacy RS. The foreground CLI does not enroll or track inner encryption. Extract the ZIP where Codex runs. For WSL, use the Linux ZIP for that distribution. From `codex-relay-edge/bin`, run:
 
 ```sh
 ./codex-relay-peer run --remote https://YOUR-RS-HOST
