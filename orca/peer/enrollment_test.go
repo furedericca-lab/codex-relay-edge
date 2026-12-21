@@ -6,18 +6,14 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/ecdsa"
-	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
-	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
 	"io"
-	"math/big"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -55,45 +51,6 @@ func (v *testVault) put(k, s string) error {
 	}
 	v.m[k] = s
 	return nil
-}
-func port(t *testing.T) string {
-	t.Helper()
-	l, e := net.Listen("tcp4", "127.0.0.1:0")
-	if e != nil {
-		t.Fatal(e)
-	}
-	s := l.Addr().String()
-	l.Close()
-	return s
-}
-func testCA(t *testing.T, hosts []string) (string, string, *x509.CertPool) {
-	t.Helper()
-	root, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	k, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	template := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "Ephemeral fixture root"}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign}
-	crt, e := x509.CreateCertificate(rand.Reader, template, template, &root.PublicKey, root)
-	if e != nil {
-		t.Fatal(e)
-	}
-	ca, _ := x509.ParseCertificate(crt)
-	leaf := &x509.Certificate{SerialNumber: big.NewInt(2), DNSNames: hosts, NotBefore: template.NotBefore, NotAfter: template.NotAfter, KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
-	b, e := x509.CreateCertificate(rand.Reader, leaf, ca, &k.PublicKey, root)
-	if e != nil {
-		t.Fatal(e)
-	}
-	kb, _ := x509.MarshalPKCS8PrivateKey(k)
-	dir := t.TempDir()
-	cert := filepath.Join(dir, "leaf.pem")
-	key := filepath.Join(dir, "key.pem")
-	if os.WriteFile(cert, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: b}), 0600) != nil || os.WriteFile(key, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: kb}), 0600) != nil {
-		t.Fatal("fixture cert")
-	}
-	store := x509.NewCertPool()
-	store.AddCert(ca)
-	if os.WriteFile(cert+".ca", pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: crt}), 0600) != nil {
-		t.Fatal("CA")
-	}
-	return cert, key, store
 }
 func dialAddr(addr string, n *atomic.Int64) func(context.Context, string, string) (net.Conn, error) {
 	return func(ctx context.Context, _, _ string) (net.Conn, error) {

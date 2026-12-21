@@ -18,6 +18,7 @@ type live struct {
 }
 type State struct {
 	PairPolicy      string   `json:"pairPolicy,omitempty"`
+	CanBootstrap    bool     `json:"canBootstrap,omitempty"`
 	PairNeedsEnable bool     `json:"pairNeedsEnable,omitempty"`
 	Inner           string   `json:"inner,omitempty"`
 	Supervised      bool     `json:"supervised,omitempty"`

@@ -6,6 +6,8 @@ use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD as B64};
 use std::path::Path;
 use zeroize::Zeroizing;
 
+pub const BOOTSTRAP: &str = "/v1/compress/.inner/bootstrap";
+const BOOTSTRAP_LABEL: &[u8] = b"codex-relay-edge/bootstrap/1";
 pub const ROUTE: &str = "/v1/compress/.inner/pairing";
 pub const PREFIX: &str = "cre3.";
 pub const REQUEST_LEN: usize = 49; // Noise NNpsk0, one encrypted application byte.
@@ -47,14 +49,26 @@ pub fn standard_admission(key: &Key) -> Zeroizing<String> {
     Zeroizing::new(format!("private_{}", B64.encode(&key[..32])))
 }
 
-pub fn reply(key: &Key, incoming: &[u8], state: &State) -> Option<Vec<u8>> {
-    if incoming.len() != REQUEST_LEN {
+pub fn reply(key: &Key, incoming: &[u8], state: &State, bootstrap: bool) -> Option<Vec<u8>> {
+    use hmac::{Hmac, Mac};
+    if incoming.len() != REQUEST_LEN
+        || (bootstrap && (!state.bootstrap || state.inner.mode == inner::Mode::Off))
+    {
         return None;
     }
+    let derived;
+    let (label, psk) = if bootstrap {
+        let mut mac = Hmac::<sha2::Sha256>::new_from_slice(&state.key).ok()?;
+        mac.update(BOOTSTRAP_LABEL);
+        derived = Zeroizing::new(<[u8; 32]>::from(mac.finalize().into_bytes()));
+        (BOOTSTRAP_LABEL, &*derived)
+    } else {
+        (PROLOGUE, key[32..].try_into().ok()?)
+    };
     let mut hs = snow::Builder::new("Noise_NNpsk0_25519_ChaChaPoly_SHA256".parse().ok()?)
-        .prologue(PROLOGUE)
+        .prologue(label)
         .ok()?
-        .psk(0, key[32..].try_into().ok()?)
+        .psk(0, psk)
         .ok()?
         .build_responder()
         .ok()?;
@@ -71,7 +85,12 @@ pub fn reply(key: &Key, incoming: &[u8], state: &State) -> Option<Vec<u8>> {
     }});
     // Authenticated Off keeps the original relay protocol usable; only the distinct
     // legacy bearer is ever eligible for clear use. This does not disclose the Noise PSK.
-    if mode == inner::Mode::Off {
+    if bootstrap {
+        if flags[0] != 1 {
+            return None;
+        }
+        data["material"] = render(key).into();
+    } else if mode == inner::Mode::Off {
         data["material"] = std::str::from_utf8(&state.key).ok()?.into();
     } else if flags[0] == 1 {
         data["material"] = state.inner.pairing_material()?.as_str().into();

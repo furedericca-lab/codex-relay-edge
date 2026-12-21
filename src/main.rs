@@ -90,7 +90,7 @@ async fn start() -> Result<(), Box<dyn std::error::Error>> {
         .ok_or("incomplete configuration")?;
     let original = &session.handshake().configuration;
     let profile = settings::profile_path(original, &session.handshake().instance_id);
-    let shared = match shared_pair::load(profile.as_deref()) {
+    let mut shared = match shared_pair::load(profile.as_deref()) {
         Ok(v) => v,
         Err(_)
             if matches!(
@@ -128,10 +128,14 @@ async fn start() -> Result<(), Box<dyn std::error::Error>> {
             .unwrap_or("off"),
     )
     .ok_or("invalid inner policy")?;
+    let bootstrap = mode != inner::Mode::Off && cfg["trust-relay-key"] == true;
+    if bootstrap && shared.is_none() {
+        shared = Some(shared_pair::provision(profile.as_deref())?);
+    }
     let legacy_trusted = settings::origin_configured(cfg);
     if mode != inner::Mode::Off && shared.is_none() && !legacy_trusted {
         eprintln!(
-            "relay-edge: provision the private pairing key on the RS host before enabling protection"
+            "relay-edge: enable trusted relay-key pairing or provision a private pairing key"
         );
         return Err("trusted pairing is not configured".into());
     }
@@ -162,6 +166,7 @@ async fn start() -> Result<(), Box<dyn std::error::Error>> {
     let state = Arc::new(relay::State {
         key: Zeroizing::new(key.as_bytes().to_vec()),
         shared,
+        bootstrap,
         inner: Arc::new(inner::Server::new(
             mode,
             ik,
@@ -199,8 +204,7 @@ async fn start() -> Result<(), Box<dyn std::error::Error>> {
       "routes":[{"method":"GET","path":"transport","response_content_types":["application/json"]},
                 {"method":"GET","path":"settings","response_content_types":["application/json"]},
                 {"method":"POST","path":"settings","request_content_types":["application/json"],"response_content_types":["application/json"]}],
-      "resources":[{"path":"ui/transport.html"}],
-      "pages":[{"id":"inner-transport","title":"Relay protection","description":"See the active relay connection","entry":"ui/transport.html","icon":null}]
+      "resources":[], "pages":[]
     }))?;
     let plugin = PluginBuilder::from_json(include_bytes!("../plugin.json"))?
         .management(registration, move |call| {

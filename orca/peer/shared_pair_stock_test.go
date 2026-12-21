@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -134,4 +135,101 @@ func TestStockSameAuthority(t *testing.T) {
 		t.Fatal("mode after restart was not authenticated", s)
 	}
 	t.Logf("%s: exact %d-byte SSE, verified using a saved one-field credential", p, len(body))
+}
+
+func TestTrustedRelayBootstrap(t *testing.T) {
+	pkg := os.Getenv("RELAY_TEST_PACKAGE")
+	if pkg == "" {
+		t.Skip("set RELAY_TEST_PACKAGE to an RS plugin archive")
+	}
+	for _, mode := range []string{"standard", "forward-secret", "off"} {
+		t.Run(mode, func(t *testing.T) {
+			state := t.TempDir()
+			if os.Chmod(state, 0700) != nil {
+				t.Fatal("private server state")
+			}
+			var active atomic.Pointer[livePlugin]
+			active.Store(startConfiguredFixture(t, pkg, mode, "", true, map[string]any{"trust-relay-key": true, "fixtureState": state}))
+			srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				body, _ := io.ReadAll(req.Body)
+				if req.Header.Get("X-Relay-Key") != "" || req.Header.Get("Authorization") != "" || strings.Contains(string(body), fixtureBearer) || !strings.HasPrefix(req.URL.Path, "/v1/compress/.inner/") {
+					t.Error("unexpected ordinary request or exposed credential")
+					w.WriteHeader(400)
+					return
+				}
+				v, err := active.Load().call(fixtureRequest{Method: req.Method, Path: req.URL.RequestURI(), Headers: req.Header, Body: body})
+				if err != nil || v.ModelCalls != 0 || strings.Contains(string(v.Body), sharedPrefix) {
+					t.Error("unexpected model call or plaintext response")
+					w.WriteHeader(500)
+					return
+				}
+				for k, vals := range v.Headers {
+					for _, val := range vals {
+						w.Header().Add(k, val)
+					}
+				}
+				w.WriteHeader(v.Status)
+				w.Write(v.Body)
+			}))
+			defer srv.Close()
+			dir := t.TempDir()
+			if os.Chmod(dir, 0700) != nil {
+				t.Fatal("private dir")
+			}
+			remote := srv.URL + "/v1/compress"
+			vault := fixtureSharedVault{dir}
+			r, err := loadGatewayWithVault(dir, remote, vault)
+			if err != nil {
+				t.Fatal(err)
+			}
+			g := r.gateway
+			r.client = srv.Client()
+			g.enroll.sharedClient = r.client
+			pair := func(k string) Answer {
+				return g.update(r, "test", Command{Op: "pair_connection", Config: Config{Remote: remote, Key: k}})
+			}
+			if pair(fixtureBearer + "x").OK {
+				t.Fatal("wrong relay key accepted")
+			}
+			var a Answer
+			if mode == "standard" {
+				c := Config{Key: fixtureBearer, Remote: remote, Revision: 2}
+				if err := g.saveConnection(c); err != nil || r.configure(c) != nil {
+					t.Fatal("cannot set up saved key")
+				}
+				a = g.update(r, "test", Command{Op: "pair_connection"})
+			} else {
+				a = pair(fixtureBearer)
+			}
+			if mode == "off" {
+				if a.OK || a.Code != "pair_bootstrap_failed" {
+					t.Fatal("paired while off")
+				}
+				return
+			}
+			if !a.OK || a.State.PairPolicy != mode || a.State.PairNeedsEnable {
+				t.Fatal("pairing failed", a.Code)
+			}
+			c, err := g.loadConnection("")
+			file, _ := g.read("config.json")
+			if err != nil || !isShared(c.Key) || strings.Contains(file, sharedPrefix) || strings.Contains(file, fixtureBearer) {
+				t.Fatal("missing private vault binding")
+			}
+			if pair(fixtureBearer + "x").OK {
+				t.Fatal("bad rotation succeeded")
+			}
+			if after, _ := r.snapshot(); after.Key != c.Key {
+				t.Fatal("failed rotation changed active connection")
+			}
+			active.Load().stop()
+			active.Store(startConfiguredFixture(t, pkg, mode, "", true, map[string]any{"fixtureState": state}))
+			if a := pair(fixtureBearer); a.OK || a.Code != "pair_bootstrap_failed" {
+				t.Fatal("bootstrap remained open after opt-out")
+			}
+			policy, err := sharedPolicy(context.Background(), r.client, c, true)
+			if err != nil || policy.Mode != mode {
+				t.Fatal("saved pairing lost on opt-out")
+			}
+		})
+	}
 }

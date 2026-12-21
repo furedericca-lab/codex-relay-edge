@@ -452,7 +452,9 @@ impl Page {
         let Ok(mut cfg) = with_profile(&row["configuration"], self.profile.as_deref()) else {
             return false;
         };
-        if crate::shared_pair::load(self.profile.as_deref()).is_ok_and(|v| v.is_some()) {
+        if cfg["trust-relay-key"] == true
+            || crate::shared_pair::load(self.profile.as_deref()).is_ok_and(|v| v.is_some())
+        {
             *ready = true;
             return true;
         }
@@ -482,6 +484,7 @@ impl Page {
             inner: std::sync::Arc::new(control),
             key: self.state.key.clone(),
             shared: None,
+            bootstrap: false,
             cache: self.state.cache.clone(),
             slots: self.state.slots.clone(),
         });
@@ -516,7 +519,13 @@ impl Page {
             _ => return Err((400, "Unknown tier.")),
         };
         let shared = crate::shared_pair::load(self.profile.as_deref()).is_ok_and(|v| v.is_some());
-        if let Some(update) = patch(&row, &change, ready, self.profile.as_deref(), shared)? {
+        if let Some(update) = patch(
+            &row,
+            &change,
+            ready,
+            self.profile.as_deref(),
+            shared || row["configuration"]["trust-relay-key"] == true,
+        )? {
             dispatch(
                 host,
                 UPDATE,
@@ -671,10 +680,12 @@ mod tests {
     }
 
     #[test]
-    fn stock_schema_exposes_one_new_control_and_retains_legacy_confirmation() {
+    fn stock_schema_requires_explicit_trust_and_no_extension_page() {
         let manifest: Value = serde_json::from_str(include_str!("../plugin.json")).unwrap();
         let schema = &manifest["configurationSchema"];
-        assert_eq!(schema["properties"].as_object().unwrap().len(), 3);
+        assert_eq!(schema["properties"].as_object().unwrap().len(), 4);
+        assert_eq!(schema["properties"]["trust-relay-key"]["default"], false);
+        assert!(manifest.get("resources").is_none());
         assert_eq!(
             schema["patternProperties"]["^pair-origin-trusted-bearer$"]["type"],
             "boolean"

@@ -3,7 +3,7 @@
   "name": "relay-edge",
   "displayName": "Codex Relay Edge",
   "publisher": "decision-service",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "Host-scoped zstd-r1 relay for /v1/compress and its descendants; model authorization stays with the gateway.",
   "license": "Apache-2.0",
   "engines": {
@@ -64,6 +64,12 @@
         "default": "關閉",
         "title": "內層加密",
         "description": "預設關閉；壓縮照常使用。 Off keeps compression enabled."
+      },
+      "trust-relay-key": {
+        "type": "boolean",
+        "default": false,
+        "title": "信任 relay-key 進行首次配對",
+        "description": "僅限可信網路及未外洩的隨機密鑰。啟用內層加密後，持有 relay-key 的裝置皆可配對。完成後可關閉。"
       }
     },
     "required": [
@@ -104,8 +110,5 @@
   "secretFields": [
     "inner-key",
     "relay-key"
-  ],
-  "resources": {
-    "ui/transport.html": "text/html"
-  }
+  ]
 }

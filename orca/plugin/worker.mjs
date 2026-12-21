@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url'
 
 import {currentTarget,userGateway} from './native.mjs'
 
-export const VERSION='0.2.5'
+export const VERSION='0.2.6'
 const here=path.dirname(fileURLToPath(import.meta.url))
 const profile='codex-relay.config.toml'
 const of=(code)=>Object.assign(new Error(code),{code})
@@ -85,7 +85,7 @@ export function bridge(orca,io){
    const {state}=await control('start',{gateway:true,config:{remote}})
    try{
     if(op==='install'&&state.endpoint!==remote)throw of('endpoint_changed')
-    if(op==='install'&&arg.key)await control('save_connection',{instance:state.instance,config:{remote,key:arg.key}})
+    if(op==='install'&&arg.key)await control(arg.pair===true?'pair_connection':'save_connection',{instance:state.instance,config:{remote,key:arg.key}})
     if(!state.supervised){
      await io.install(home,modelEnv)
      await write('settings',{home,modelEnv})
@@ -98,11 +98,11 @@ export function bridge(orca,io){
    return result()
   }
   if(op==='authorizeLegacy'){await control('authorize_legacy',{instance:arg.instance});return result()}
-  if(op==='enableEncryption'){await control('enable_encryption',{instance:arg.instance});return result()}
+  if(op==='enableEncryption'){await control(arg.pair===true?'pair_connection':'enable_encryption',{instance:arg.instance});return result()}
   if(op==='save'){
    if(!pairingKey(arg.key))throw of('invalid_pair_key')
    const remote=endpoint(arg.remote)
-   await control('save_connection',{instance:arg.instance,config:{remote,key:arg.key}})
+   await control(arg.pair===true?'pair_connection':'save_connection',{instance:arg.instance,config:{remote,key:arg.key}})
    return result()
   }
   if(['enable','disable','probe'].includes(op)){

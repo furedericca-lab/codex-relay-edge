@@ -76,3 +76,14 @@ test('an unverified connection can retry trusted setup without entering fields o
  assert.equal(elements.note.dataset.error,true);assert.match(elements.note.textContent,/無法驗證/)
  assert.equal(elements.url.value,state.endpoint);assert.equal(elements.key.value,'');assert.equal(elements.enableEncryption.disabled,false)
 })
+
+test('saved relay key pairing never passes the saved credential to the panel',async()=>{
+ const elements={},requests=[]
+ const document={getElementById:id=>elements[id]??={dataset:{},replaceChildren(){}},createElement:()=>({})}
+ const state={status:'running',hasKey:true,instance:'active',endpoint:'https://example.invalid/v1/compress',mode:'compressed',pairPolicy:'legacy-consent',canBootstrap:true}
+ const host={async call(_,{name,input}){requests.push([name,structuredClone(input)]);return {output:{ok:true,state}}}}
+ runInNewContext(panel,{document,window:{orca:{host}},setInterval(){},setTimeout,clearTimeout});await setImmediate()
+ assert.equal(elements.enableEncryption.hidden,false)
+ await elements.enableEncryption.onclick()
+ assert.deepEqual(requests.at(-1),['enableEncryption',{instance:'active',pair:true}])
+})

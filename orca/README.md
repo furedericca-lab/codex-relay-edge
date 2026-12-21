@@ -4,7 +4,7 @@
 
 Download the [Orca 0.2.5 ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.5) for your platform. One local gateway serves all connected conversations.
 
-Same-URL encrypted pairing requires RS and Orca 0.2.5. Keep the saved RS URL. If RS is **Off**, the old relay key follows the existing flow. For Standard or Forward Secrecy on the same URL, replace the value in the existing **Pairing Key** box with the `cre3.` key from the [trusted server setup](../README.md#optional-protect-traffic-inside-https). Choose **Enable encrypted connection** once. Pairing does not enable startup at login.
+For **0.2.6** build both packages and follow [trusted first pairing](../README.md#optional-protect-traffic-inside-https). Keep the saved endpoint and click **驗證並啟用加密連線** for an unpinned relay key. A fresh installation can instead enter the relay key and choose **用 relay-key 配對並啟用加密**. Only use this option with a private random key on a trusted network. RS must explicitly allow first pairing. Disable that option after onboarding. Published 0.2.5 packages still require manual provisioning.
 
 The `cre3.` pairing key is stored in Windows Credential Manager or Linux Secret Service. The gateway can reconnect after restart without another click once the vault is available.
 
@@ -20,10 +20,10 @@ Use only one process on `127.0.0.1:8792`. Run Orca, the gateway and Codex in the
 
 The panel uses Traditional Chinese. Control names below are English translations.
 
-1. Use Orca Desktop **v1.4.291+**, a Codex CLI with named profile support and a configured [RS plugin](../README.md#1-install-the-rs-plugin-on-your-server). Download the [Orca 0.2.5 ZIP for your platform](../README.md#packages) and extract it to a permanent location.
+1. Use Orca Desktop **v1.4.291+**, a Codex CLI with named profile support and a configured [RS plugin](../README.md#1-install-the-rs-plugin-on-your-server). Choose the [matching Orca ZIP for your platform](../README.md#packages) and extract it to a permanent location.
 2. Open **Settings → Plugins → Development folders…**, add the extracted folder containing `orca-plugin.json`, review the worker permissions and enable the plugin. Do not load the unbuilt `orca/plugin` directory.
-3. In **Codex Relay Edge → Connection Settings**, enter your **RS Endpoint** (`https://YOUR-RS-HOST` or `https://YOUR-RS-HOST/v1/compress`). In **Pairing Key**, use the RS plugin's `relay-key` for **Off**, or the `cre3.` key from [the server setup](../README.md#optional-protect-traffic-inside-https) for inner encryption. Do not enter your model API key.
-4. If needed, expand **Codex Profile** before the first start. Enter the **name** of your model key environment variable (default `OPENAI_API_KEY`) and your absolute `CODEX_HOME` if nonstandard. Press **Save and Start**. The panel creates `codex-relay.config.toml` in that home without replacing an edited profile.
+3. In **Codex Relay Edge → Connection Settings**, enter your **RS Endpoint** (`https://YOUR-RS-HOST` or `https://YOUR-RS-HOST/v1/compress`). In **Pairing Key**, use the RS `relay-key` for ordinary compression or trusted first pairing. Manual `cre3.` values remain supported. Do not enter your model API key.
+4. If needed, expand **Codex Profile** before the first start. Enter the **name** of your model key environment variable (default `OPENAI_API_KEY`) and your absolute `CODEX_HOME` if nonstandard. Choose **用 relay-key 配對並啟用加密** for trusted first pairing or **Save and Start** otherwise. The panel creates `codex-relay.config.toml` in that home without replacing an edited profile.
 5. If the verified RS policy requires encryption, select **Enable encrypted connection** once. No activation is needed when it is off.
 6. With your model API key available in the launch environment, choose **Open Codex with Dedicated Profile** in a local workspace or run `codex --profile codex-relay`. Send a short message. **Test Endpoint** checks the pairing key only; a streamed answer and **Completed** in **Recent Activity** verify the model request.
 
@@ -48,7 +48,7 @@ Closing the panel does not stop the gateway. After a reboot, press **Start Proce
 
 ### Change the RS endpoint or pairing key
 
-While running, open **Connection Settings**. Update **RS Endpoint** or keep the saved URL if you only want to replace the key. In **Pairing Key**, enter the existing `relay-key` for **Off** or the `cre3.` key from the trusted RS terminal for inner encryption, then press **Apply and Save**. **Test Endpoint** checks the configured connection, not model access.
+While running, open **Connection Settings**. Update **RS Endpoint** or keep the saved URL if you only want to replace the key. Use the trusted pairing action above for a new protected connection. For ordinary compression or a manually supplied `cre3.` value, enter the matching key and press **Apply and Save**. **Test Endpoint** checks the configured connection, not model access.
 
 Failed verification leaves the saved pair and mode intact. Success switches the next request without interrupting active streams. The verified endpoint persists across restarts. The panel never displays the stored key.
 
@@ -74,7 +74,7 @@ After the initial panel setup, wait for active replies to finish. Press **Stop P
 Description=Codex Relay Edge local gateway
 
 [Service]
-ExecStart=%h/.local/share/codex-relay-edge/linux-x64/0.2.5/codex-relay-peer gateway
+ExecStart=%h/.local/share/codex-relay-edge/linux-x64/0.2.6/codex-relay-peer gateway
 Restart=always
 RestartSec=2
 UMask=0077
@@ -95,7 +95,7 @@ This starts with the user manager; it does not boot WSL. **Stop Process** stops 
 
 **Windows:** For an optional per-user logon task, use these separate fields:
 
-- Program: `%LOCALAPPDATA%\CodexRelayEdge\windows-x64\0.2.5\codex-relay-peer.exe` (resolve the absolute path for the current account).
+- Program: `%LOCALAPPDATA%\CodexRelayEdge\windows-x64\0.2.6\codex-relay-peer.exe` (resolve the absolute path for the current account).
 - Arguments: `gateway`. Do not put the pairing key in the task.
 
 ### 2. Point the default provider at the local gateway

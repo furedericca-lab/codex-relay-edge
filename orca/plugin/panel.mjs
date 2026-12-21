@@ -1,5 +1,5 @@
 const $=s=>document.getElementById(s),txt=(s,v)=>{$(s).textContent=v}
-const labels={pair_shared_unverified:"RS 未能驗證新配對金鑰。請確認兩端已更新，並使用從 RS 主機取得的 cre3. 金鑰。不會改送未加密的請求。",pair_policy_changed:'RS 政策已變更，未送出請求；請確認狀態後再試。',pair_legacy_consent_required:"未找到可信設定入口；僅在你確認這是舊版 RS 時允許舊版通訊。",pair_vault_unavailable:"無法讀寫系統鑰匙圈；解鎖後再試，不會把高檔配對憑證寫到檔案。",pair_state_invalid:'本機可信配對紀錄無法驗證，未傳送請求。',pair_origin_unverified:'無法驗證獨立配對入口。請確認 RS 的配對入口已就緒，再按「驗證並啟用加密連線」。',pair_enable_required:'RS 要求內層加密，請按「啟用加密連線」。',pair_not_required:'RS 已確認關閉內層加密，不需要配對。',inner_auth_failed:"對端或內層配對驗證失敗。請核對獨立配對入口與 RS 憑證；不會改送明文。",invalid_medium_public_key:"無法驗證標準檔配對資料。請確認可信配對入口，再按「啟用加密連線」。",pairing_endpoint_mismatch:"配對資料不屬於目前的 RS 網址；原有連線設定未變更。",protected_route_required:'此配對要求驗證 RS 的內層政策，無法改走直連。',control_ipc_unavailable:'本機環境不允許使用受保護的控制通道；未啟動或接管程序。',not_installed:'尚未安裝',stopped:'已停止',running:'運行中',port_in_use:'連接埠被其他程序使用',untested:'未測試',reachable:'配對成功',offline:'無法連線',pair_auth_failed:'配對金鑰遭拒',incompatible:'未辨識到相容的 RS 插件',started:'收到請求',first_text:'首段文字',completed:'完成',cancelled:'已取消',error:'失敗',retry:'快取未命中，重傳',stopping:'已停止',loopback_port_in_use:'8792 已被占用，未接管其他程序',profile_conflict:'同名 Codex 設定檔已存在；未覆寫',profile_changed:'選用設定檔已有人工修改，已保留',independent_start_not_verified:'系統未確認獨立啟動；未把程序標為可用',independent_launch_denied:'系統環境禁止獨立啟動',invalid_pair_key:'請輸入舊版中繼金鑰，或從 RS 主機取得的 cre3. 配對金鑰',invalid_endpoint:'請填 HTTPS 對端網域或 /v1/compress 網址',storage_failed:'無法寫入本機連線設定或模式，請檢查目錄權限',endpoint_changed:'請先確認已設定的 RS 網址',control_busy:'正在變更設定，請稍後重試',supervised:'請使用系統服務管理本機程序',instance_changed:'程序狀態已變更，請重新確認。',service_failed:'未能確認程序狀態，請檢查使用者服務。',local_workspace_required:'請先在 Orca 選擇原生本機工作區；不會向遠端工作區傳送命令',native_host_required:'僅支援 Windows x64、Linux x64/arm64 本機桌面（含 WSL）',wrong_package:'請安裝與本機系統及架構相符的壓縮包',not_running:'中繼未啟動。請先啟動，再開啟 Codex。',model_stream_error:'模型回報串流失敗',unverified_peer:'無法核對程序身分，未傳送金鑰或停止其他程序',missing_pair_key:'請重新輸入配對金鑰',remove_before_changing_profile:'目錄與模型環境變數已固定；如需變更，先移除本機設定',install_required:'請先安裝並連線'}
+const labels={pair_bootstrap_failed:'無法配對。請確認 RS 已允許信任 relay-key、選擇加密等級，且密鑰正確。',pair_shared_unverified:"RS 未能驗證新配對金鑰。請確認兩端已更新，並使用從 RS 主機取得的 cre3. 金鑰。不會改送未加密的請求。",pair_policy_changed:'RS 政策已變更，未送出請求；請確認狀態後再試。',pair_legacy_consent_required:"未找到可信設定入口；僅在你確認這是舊版 RS 時允許舊版通訊。",pair_vault_unavailable:"無法讀寫系統鑰匙圈；解鎖後再試，不會把高檔配對憑證寫到檔案。",pair_state_invalid:'本機可信配對紀錄無法驗證，未傳送請求。',pair_origin_unverified:'無法驗證獨立配對入口。請確認 RS 的配對入口已就緒，再按「驗證並啟用加密連線」。',pair_enable_required:'RS 要求內層加密，請按「啟用加密連線」。',pair_not_required:'RS 已確認關閉內層加密，不需要配對。',inner_auth_failed:"對端或內層配對驗證失敗。請核對獨立配對入口與 RS 憑證；不會改送明文。",invalid_medium_public_key:"無法驗證標準檔配對資料。請確認可信配對入口，再按「啟用加密連線」。",pairing_endpoint_mismatch:"配對資料不屬於目前的 RS 網址；原有連線設定未變更。",protected_route_required:'此配對要求驗證 RS 的內層政策，無法改走直連。',control_ipc_unavailable:'本機環境不允許使用受保護的控制通道；未啟動或接管程序。',not_installed:'尚未安裝',stopped:'已停止',running:'運行中',port_in_use:'連接埠被其他程序使用',untested:'未測試',reachable:'配對成功',offline:'無法連線',pair_auth_failed:'配對金鑰遭拒',incompatible:'未辨識到相容的 RS 插件',started:'收到請求',first_text:'首段文字',completed:'完成',cancelled:'已取消',error:'失敗',retry:'快取未命中，重傳',stopping:'已停止',loopback_port_in_use:'8792 已被占用，未接管其他程序',profile_conflict:'同名 Codex 設定檔已存在；未覆寫',profile_changed:'選用設定檔已有人工修改，已保留',independent_start_not_verified:'系統未確認獨立啟動；未把程序標為可用',independent_launch_denied:'系統環境禁止獨立啟動',invalid_pair_key:'請輸入舊版中繼金鑰，或從 RS 主機取得的 cre3. 配對金鑰',invalid_endpoint:'請填 HTTPS 對端網域或 /v1/compress 網址',storage_failed:'無法寫入本機連線設定或模式，請檢查目錄權限',endpoint_changed:'請先確認已設定的 RS 網址',control_busy:'正在變更設定，請稍後重試',supervised:'請使用系統服務管理本機程序',instance_changed:'程序狀態已變更，請重新確認。',service_failed:'未能確認程序狀態，請檢查使用者服務。',local_workspace_required:'請先在 Orca 選擇原生本機工作區；不會向遠端工作區傳送命令',native_host_required:'僅支援 Windows x64、Linux x64/arm64 本機桌面（含 WSL）',wrong_package:'請安裝與本機系統及架構相符的壓縮包',not_running:'中繼未啟動。請先啟動，再開啟 Codex。',model_stream_error:'模型回報串流失敗',unverified_peer:'無法核對程序身分，未傳送金鑰或停止其他程序',missing_pair_key:'請重新輸入配對金鑰',remove_before_changing_profile:'目錄與模型環境變數已固定；如需變更，先移除本機設定',install_required:'請先安裝並連線'}
 const L=k=>labels[k]||k||'—'
 let last=null,busy=false,polling=false,confirmation=null
 async function invoke(name,input={}){
@@ -16,11 +16,12 @@ function controls(){
  for(const id of ['toggle','probe','openCodex','stop'])$(id).disabled=busy||!running
  $('toggle').disabled ||= !s?.hasKey&&s?.mode!=='compressed'
  $('authorizeLegacy').hidden=!running||s?.pairPolicy!=='legacy-consent'; $('authorizeLegacy').disabled=busy
- const recheck=running&&s?.hasKey===true&&s?.pairPolicy==='unverified'
+ const recheck=running&&s?.hasKey===true&&['unverified','legacy-consent','legacy-unverified'].includes(s?.pairPolicy)
  $('enableEncryption').hidden=!running||(!recheck&&s?.pairNeedsEnable!==true); $('enableEncryption').disabled=busy
  txt('enableEncryption',recheck?'驗證並啟用加密連線':'啟用加密連線')
  txt('pairPolicy',({'legacy-consent':'未找到可信配對入口；只有你確認這是舊版 RS 才可沿用舊協議。中途 TLS 終結者可讀取內容。',off:'上次查詢：RS 關閉內層加密；每次送出前重新確認',standard:'可信 RS 已確認：標準加密 · ChaCha20-Poly1305','forward-secret':'可信 RS 已確認：前向保密 · Noise','legacy-unverified':'沿用已授權舊連線；未驗證 RS 檔位',unverified:'可信對端政策尚未確認'}[s?.pairPolicy]||''))
  $('save').disabled=busy||!s||s.status==='port_in_use'||!!last?.service&&!running
+ $('pair').disabled=$('save').disabled
  $('start').disabled=$('remove').disabled=busy
 }
 function draw(x){
@@ -87,20 +88,20 @@ async function run(op,input={}){
 
   if(op==='save')delete $("url").dataset.bound
   draw(r)
-  note(op==='save'||op==='install'?'連線設定已應用並儲存。':op==='enableEncryption'?'已啟用可信加密連線；原有 RS 網址及認證未變更。':op==='probe'?L(r.state.remote):op==='enable'||op==='disable'?'已切換，下一個請求生效。':'已完成')
+  note(op==='save'||op==='install'?'連線設定已應用並儲存。':op==='enableEncryption'?'已啟用可信加密連線；RS 網址不變。':op==='probe'?L(r.state.remote):op==='enable'||op==='disable'?'已切換，下一個請求生效。':'已完成')
  }catch(e){note(e.message,true)}
  finally{busy=false;controls()}
 }
 $('authorizeLegacy').onclick=()=>run('authorizeLegacy')
-$('enableEncryption').onclick=()=>run('enableEncryption')
+$('enableEncryption').onclick=()=>run('enableEncryption',last.state.canBootstrap===true?{pair:true}:{})
 $('toggle').onclick=()=>run(last.state.mode==='compressed'?'disable':'enable')
 $('setup').onsubmit=e=>{
  e.preventDefault()
- const key=$('key').value
+ const key=$('key').value,pair=e.submitter?.id==='pair'
  $('key').value=''
- if(last?.state.status==='running')return run('save',{key,remote:$('url').value.trim()})
+ if(last?.state.status==='running')return run('save',{key,...(pair?{pair}:{}),remote:$('url').value.trim()})
  const options=last?.config?{}:{modelEnv:$('env').value.trim(),home:$('home').value.trim()}
- return run('install',{key,remote:$('url').value.trim(),...options})
+ return run('install',{key,...(pair?{pair}:{}),remote:$('url').value.trim(),...options})
 }
 for(const op of ['start','stop'])$(op).onclick=()=>run(op,{service:last.service})
 for(const op of ['probe','openCodex','remove'])$(op).onclick=()=>run(op)

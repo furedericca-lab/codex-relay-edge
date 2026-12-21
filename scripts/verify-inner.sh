@@ -3,8 +3,8 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
-export RELAY_TEST_PACKAGE="${RELAY_TEST_PACKAGE:-$ROOT/dist/codex-relay-edge-0.2.5-x86_64-unknown-linux-gnu.tar.gz}"
-export RELAY_ORCA_ZIP="${RELAY_ORCA_ZIP:-$ROOT/dist/codex-relay-edge-orca-0.2.5-linux-x64.zip}"
+export RELAY_TEST_PACKAGE="${RELAY_TEST_PACKAGE:-$ROOT/dist/codex-relay-edge-0.2.6-x86_64-unknown-linux-gnu.tar.gz}"
+export RELAY_ORCA_ZIP="${RELAY_ORCA_ZIP:-$ROOT/dist/codex-relay-edge-orca-0.2.6-linux-x64.zip}"
 go_lab() { (cd "$ROOT/orca/peer"; go test -count=1 -v -run "$1" . "${@:2}"); }
 pkg() { test -f "$RELAY_TEST_PACKAGE" || { echo "Build RS plugin archive or set RELAY_TEST_PACKAGE" >&2;exit 1; }; }
 case "${1:-quick}" in
@@ -14,7 +14,7 @@ quick)
   node --test orca/test/*.test.mjs;;
 artifact)
   pkg; : "${RELAY_TEST_OLD_PACKAGE:?Set historical RS package}" "${RELAY_ORCA_OLD_ZIP:?Set historical native Orca package}"
-  go_lab '^(TestPackagedInnerTransport|TestPairedBinaries|TestFreshGatewayLegacyPackage|TestInlineAndBodyProxyConformance|TestTrustedOriginPackagedFiveDeviceLifecycle|TestSyntheticArtifacts)$';;
+  go_lab '^(TestTrustedRelayBootstrap|TestPackagedInnerTransport|TestPairedBinaries|TestFreshGatewayLegacyPackage|TestInlineAndBodyProxyConformance|TestTrustedOriginPackagedFiveDeviceLifecycle|TestSyntheticArtifacts)$';;
 warm)
   pkg; test -f "$RELAY_ORCA_ZIP"; export RELAY_WARM_ROUNDS="${RELAY_WARM_ROUNDS:-500}"
   go_lab '^TestWarmArtifactABBA$';;

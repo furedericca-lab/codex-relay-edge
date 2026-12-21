@@ -46,7 +46,8 @@
 <details id="profile"><summary>Codex 選用設定檔</summary>
 <label>模型金鑰環境變數名稱<input id="env" value="OPENAI_API_KEY"></label>
 <label>Codex 設定目錄（選填）<input id="home" placeholder="預設為使用者的 .codex"></label></details>
-<div class="buttons"><button id="save" class="primary" type="submit" disabled>應用並儲存</button></div>
+<div class="buttons"><button id="save" class="primary" type="submit" disabled>應用並儲存</button><button id="pair" type="submit" disabled>用 relay-key 配對並啟用加密</button></div>
+<small>僅在可信網路使用未外洩的 relay-key。請先在 RS 選擇加密等級並允許首次配對。</small>
 </form>
 <p id="pairPolicy" role="status">可信對端政策尚未確認</p>
 <button type="button" id="enableEncryption" hidden>啟用加密連線</button>

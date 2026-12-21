@@ -2,7 +2,7 @@
 
 [English](README.md) · **繁體中文**
 
-**RS 0.2.5 · Orca 0.2.5**
+**Source: RS 0.2.6 · Orca 0.2.6**
 
 Codex Relay Edge 壓縮電腦與 Codex Proxy RS 之間的請求與串流回應。在 Orca 切換壓縮時，不會中斷正在接收的回覆。如果伺服器已啟用 RS 插件，請直接看[第 2 步](#2-在電腦安裝-orca-插件)。
 
@@ -34,10 +34,7 @@ Codex Relay Edge 壓縮電腦與 Codex Proxy RS 之間的請求與串流回應�
 
 **預設關閉。** 關閉時沿用原來的網址、中繼金鑰與壓縮。0.2.5 的加密配對使用同一個 HTTPS 網址和連接埠；即使 CDN 終結 TLS，也不會收到加密配對金鑰。
 
-1. 保持 RS 為關閉，先從舊 Orca 面板停止本機中繼，再升級兩端。在 **RS → Codex Relay Edge → Relay protection → 在 RS 主機準備配對金鑰**，複製已按目前實例產生的命令。請在同一 RS 主機或容器的可信終端中，以頁面顯示的 UID 執行，不用自行找安裝路徑。終端會顯示現有或新建的 `cre3.` 金鑰；重跑不會換金鑰。**不要把它填進經 CDN 的 RS 網頁或貼到聊天。** RS 原有的 `relay-key` 保持不變。
-2. 在 **RS → Codex Relay Edge → 設置** 選擇 **標準**或**前向保密**。未配好可信金鑰時，此次調整會被拒絕，舊檔位仍繼續運作。
-3. 在 Orca 0.2.5 保留原網址，用 `cre3.` 值取代原本**配對金鑰**欄位的值。每台電腦按一次**啟用加密連線**，之後從系統鑰匙圈讀取。無須新網址、DNS、連接埠或第二個欄位。
-4. 傳一則短訊息，確認 Orca 顯示所選的內層加密檔位。仍用原金鑰的客戶端可在「關閉」檔繼續使用。若要回退，先將 RS 設為「關閉」，在 Orca 改回原有 `relay-key` 並測通；停止本機中繼後再回退兩端版本，保留私有狀態。
+**0.2.6:** [Trusted first pairing](README.md#optional-protect-traffic-inside-https) · RS **設定 → 內層加密 → 標準／前向保密** + **信任 relay-key 進行首次配對** → Orca **驗證並啟用加密連線** / **用 relay-key 配對並啟用加密**. Use only on trusted paths with an unexposed random key. Disable enrollment after pairing. The published 0.2.5 packages still require manual pairing.
 
 | RS 檔位 | 行為 |
 | --- | --- |
@@ -52,7 +49,7 @@ Codex Relay Edge 壓縮電腦與 Codex Proxy RS 之間的請求與串流回應�
 請在同一個環境執行 **Orca Desktop v1.4.291 以上**和支援獨立命名設定檔的 Codex CLI。使用 WSL 時，請在同一個發行版內執行 Linux 版 Orca 和 Codex。
 
 1. 將[對應平台的 Orca ZIP](#安裝包) 解壓到固定位置，在 **Settings → Plugins → Development folders…** 加入含有 `orca-plugin.json` 的資料夾，確認權限後啟用。
-2. 開啟 **Codex Relay Edge → 連線設定**，填入 **RS 對端網址**。在**配對金鑰**欄填入對應的值：關閉檔用原有 `relay-key`；內層加密用[在 RS 主機準備的 `cre3.` 金鑰](#選用在既有-https-裡啟用內層加密)。如需自訂 `CODEX_HOME` 或模型金鑰環境變數，先到 **Codex 選用設定檔** 設定，再按 **儲存並啟動**。模型 API 金鑰留在 Codex。
+2. 開啟 **Codex Relay Edge → 連線設定**，填入 **RS 對端網址**。在**配對金鑰**欄填入對應的值：關閉檔用原有 `relay-key`；內層加密用[「用 relay-key 配對並啟用加密」](#選用在既有-https-裡啟用內層加密)。如需自訂 `CODEX_HOME` 或模型金鑰環境變數，先到 **Codex 選用設定檔** 設定，再按 **儲存並啟動**。模型 API 金鑰留在 Codex。
 3. 若 RS 已確認要求加密，在本機按一次 **啟用加密連線**。若畫面顯示尚未驗證，可按**驗證並啟用加密連線**重試；核對失敗時不啟用。若 RS 關閉加密，不需啟用。
 4. 在啟動環境的 `OPENAI_API_KEY` 或指定的環境變數中提供模型金鑰，執行 `codex --profile codex-relay`。傳送一則短訊息，確認 **最近活動** 出現 **完成**。**測試對端**只驗證配對。
 
@@ -117,7 +114,7 @@ Codex Relay Edge 壓縮電腦與 Codex Proxy RS 之間的請求與串流回應�
 python3 orca/package.py --target linux-x64
 ```
 
-以 Linux x64 為例，請解壓 `dist/codex-relay-edge-orca-0.2.5-linux-x64.zip`，再依[第 2 步](#2-在電腦安裝-orca-插件)安裝。
+以 Linux x64 為例，請解壓 `dist/codex-relay-edge-orca-0.2.6-linux-x64.zip`，再依[第 2 步](#2-在電腦安裝-orca-插件)安裝。
 
 **RS：** 在 Linux x64 安裝 Rust 1.99.1、C 編譯器、Git、Python 3 和 binutils。打包腳本會執行 Rust 測試並驗證安裝包。
 

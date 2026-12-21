@@ -36,6 +36,10 @@ func view(r *Relay, nonce string) Answer {
 		s.Supervised = r.gateway.supervised
 		s.Endpoint = c.Remote
 		s.HasKey = c.Key != ""
+		if keyRE.MatchString(c.Key) && r.gateway.enroll != nil {
+			prior, err := r.gateway.enroll.disk(c)
+			s.CanBootstrap = err == nil && prior.Pin == ""
+		}
 		s.PairPolicy, s.PairNeedsEnable = r.gateway.enroll.display(c)
 	}
 	return Answer{OK: true, State: &s}
@@ -160,7 +164,7 @@ func serveRelay(r *Relay) int {
 					r.recordRemote(c.Revision, s)
 					a = view(r, nonce)
 					a.Probe = s
-				case "enable", "disable", "save_connection", "enable_encryption", "authorize_legacy":
+				case "enable", "disable", "save_connection", "pair_connection", "enable_encryption", "authorize_legacy":
 					if r.gateway != nil {
 						a = r.gateway.update(r, nonce, m)
 					}
@@ -220,7 +224,7 @@ var identRE = regexp.MustCompile("^[a-f0-9]{32}$")
 
 func control(m Command) Answer {
 	switch m.Op {
-	case "start", "apply", "status", "probe", "stop", "enable", "disable", "save_connection", "enable_encryption", "authorize_legacy":
+	case "start", "apply", "status", "probe", "stop", "enable", "disable", "save_connection", "pair_connection", "enable_encryption", "authorize_legacy":
 	default:
 		return bad("unknown_operation")
 	}

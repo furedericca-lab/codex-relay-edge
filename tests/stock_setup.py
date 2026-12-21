@@ -34,6 +34,7 @@ class SetupProbe:
    self.call('/api/admin/plugins/artifacts/upload?sha256='+self.sha,candidate,True)
    self.call('/api/admin/plugins/instances/switch-version',{'id':self.instance,'target':{'artifactSha256':self.sha,'expectedRevision':row['revision']}})
   r=self.row(); before=dict(row['configuration']);after=dict(r['configuration'])
+  if 'trust-relay-key' not in before:assert after.pop('trust-relay-key',False)==False
   if 'inner-policy' not in before: assert after.pop('inner-policy','關閉')=='關閉'
   assert r['artifactSha256']==self.sha and r['running'] and after==before and r['secretFields']==['relay-key'],(r['running'],before,after,r['secretFields'])
   code,j=self.raw();assert code==200 and j['mode']=='off' and not j['originReady'],(code,str(j)[:160])
@@ -72,27 +73,15 @@ class SetupProbe:
   from playwright.sync_api import sync_playwright
   from http.cookiejar import CookieJar
   from urllib.request import HTTPCookieProcessor
-  target=next(v['target'] for v in self.call('/api/admin/plugins/extensions')[1]['data'] if v['target']['instanceId']==self.instance)
-  # A normal authenticated admin session, actual stock SPA & host iframe, actual packaged UI.
   with sync_playwright() as pw:
    b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM','/usr/bin/chromium'),headless=True,args=['--no-sandbox'])
    ctx=b.new_context(locale='zh-TW');jar=next(c.cookiejar for c in self.sess.handlers if isinstance(c,HTTPCookieProcessor))
    ctx.add_cookies([{'name':c.name,'value':c.value,'url':self.origin,'httpOnly':True,'sameSite':'Lax'} for c in jar])
-   p=ctx.new_page();from urllib.parse import quote
-   url=self.origin+'/plugins/'+quote(self.instance,safe='')+'/inner-transport'
-   p.goto(url,wait_until='networkidle',timeout=20000)
-   frame=p.frame_locator('iframe').first
+   p=ctx.new_page()
    from playwright.sync_api import expect
-   expect(frame.locator('#active')).to_have_text('關閉',timeout=10000)
-   assert frame.locator('input,select,textarea').count()==0
-   frame.locator('#provisionLabel').click()
-   expect(frame.locator('#setupCommand')).to_contain_text('--provision-pairing-key')
-   assert 'cre3.' not in (frame.locator('#setupCommand').text_content() or '')
    out=os.environ.get('RELAY_UI_EVIDENCE')
    if out:
     ep=Path(out);ep.mkdir(parents=True,exist_ok=True)
-    p.locator('iframe').first.screenshot(path=str(ep/'rs-protection-status.png'))
-   # Open the real stock generic Settings dialog as well. It owns the secret field template.
    p.goto(self.origin+'/plugins',wait_until='networkidle')
    p.get_by_role('button',name='Manage Codex Relay Edge').or_(p.get_by_role('button',name='管理 Codex Relay Edge')).first.click(timeout=5000)
    dialog=p.get_by_role('dialog').first
@@ -110,7 +99,8 @@ class SetupProbe:
    help_button.press('Escape')
    assert p.locator('[data-secret-field="relay-key"]').count()==1
    assert p.locator('[data-schema-json-control]').count()==0
-   assert p.locator('[data-schema-control]').count()==1
+   assert p.locator('[data-schema-control]').count()==2
+   assert p.locator('[data-schema-control="trust-relay-key"]').count()==1
    tier=p.locator('[data-schema-control="inner-policy"]')
    assert p.locator('[data-schema-control="pair-origin-trusted-bearer"]').count()==0
    tier.click()
@@ -118,7 +108,7 @@ class SetupProbe:
     expect(p.get_by_text(label,exact=True).last).to_be_visible(timeout=5000)
    p.keyboard.press('Escape')
    if out:p.get_by_role('dialog').last.screenshot(path=str(ep/'rs-stock-generic-upgrade-credentials.png'))
-   print('SETUP: stock native settings drawer shows only the tier control, no attestation checkbox, JSON, or new required field',flush=True)
+   print('SETUP: stock native settings drawer shows the tier and optional relay-key trust controls',flush=True)
    b.close()
  def native_policy(self, mode, ok):
   from playwright.sync_api import sync_playwright

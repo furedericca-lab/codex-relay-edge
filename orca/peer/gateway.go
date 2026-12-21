@@ -61,20 +61,39 @@ func (g *gateway) update(r *Relay, nonce string, m Command) Answer {
 		}
 		g.direct.Store(false)
 		r.recordRemote(c.Revision, "reachable")
-	case "save_connection":
-		remote, err := cliEndpoint(m.Config.Remote)
-		if err != nil {
-			return bad("invalid_endpoint")
+	case "save_connection", "pair_connection":
+		pair := m.Op == "pair_connection"
+		if !pair || m.Config.Key != "" || m.Config.Remote != "" {
+			remote, err := cliEndpoint(m.Config.Remote)
+			if err != nil {
+				return bad("invalid_endpoint")
+			}
+			if !configuredKey(m.Config.Key) {
+				return bad("invalid_pair_key")
+			}
+			c.Remote, c.Key = remote, m.Config.Key
 		}
-		c.Remote = remote
-		if !configuredKey(m.Config.Key) {
-			return bad("invalid_pair_key")
-		}
-		c.Key = m.Config.Key
 		c.Revision++
+		if pair {
+			if g.enroll == nil || !keyRE.MatchString(c.Key) {
+				return bad("invalid_pair_key")
+			}
+			prior, err := g.enroll.disk(c)
+			if err != nil || prior.Pin != "" {
+				return bad("pair_origin_unverified")
+			}
+			p, err := bootstrapPolicy(context.Background(), g.enroll.sharedClient, c)
+			if err != nil {
+				return bad("pair_bootstrap_failed")
+			}
+			c.Key = p.Material
+			if code := g.enroll.update(context.Background(), c, true); code != "" {
+				return bad(code)
+			}
+		}
 		// Probe candidates separately: a rejected rotation must not change live status.
 		verified := r.probe(context.Background(), c)
-		if verified != "reachable" && verified != "pair_enable_required" && verified != "pair_legacy_consent_required" {
+		if verified != "reachable" && (pair || (verified != "pair_enable_required" && verified != "pair_legacy_consent_required")) {
 			return bad(verified)
 		}
 		if err := g.saveConnection(c); err != nil {

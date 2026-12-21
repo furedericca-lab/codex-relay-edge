@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"io"
@@ -15,6 +17,7 @@ import (
 )
 
 const sharedPrefix = "cre3."
+const bootstrapLabel = "codex-relay-edge/bootstrap/1"
 const sharedPrologue = "codex-relay-edge/pairing/1"
 
 func isShared(k string) bool { return strings.HasPrefix(k, sharedPrefix) }
@@ -50,14 +53,36 @@ func sharedAdmission(k string) (string, error) {
 }
 
 func sharedPolicy(ctx context.Context, client *http.Client, c Config, material bool) (policyReply, error) {
-	var reply policyReply
 	raw, e := sharedKey(c.Key)
-	if e != nil || client == nil || !c.valid() {
+	if e != nil {
 		clear(raw)
-		return reply, errBad
+		return policyReply{}, errBad
 	}
 	defer clear(raw)
-	hs, e := noise.NewHandshakeState(noise.Config{CipherSuite: noise.NewCipherSuite(noise.DH25519, noise.CipherChaChaPoly, noise.HashSHA256), Random: rand.Reader, Pattern: noise.HandshakeNN, Initiator: true, Prologue: []byte(sharedPrologue), PresharedKey: raw[32:], PresharedKeyPlacement: 0})
+	return policyExchange(ctx, client, c, material, raw[32:], false)
+}
+
+func bootstrapPolicy(ctx context.Context, client *http.Client, c Config) (policyReply, error) {
+	if !keyRE.MatchString(c.Key) {
+		return policyReply{}, errBad
+	}
+	mac := hmac.New(sha256.New, []byte(c.Key))
+	mac.Write([]byte(bootstrapLabel))
+	psk := mac.Sum(nil)
+	defer clear(psk)
+	return policyExchange(ctx, client, c, true, psk, true)
+}
+
+func policyExchange(ctx context.Context, client *http.Client, c Config, material bool, psk []byte, bootstrap bool) (policyReply, error) {
+	var reply policyReply
+	if client == nil || !c.valid() {
+		return reply, errBad
+	}
+	label, route := sharedPrologue, "/.inner/pairing"
+	if bootstrap {
+		label, route = bootstrapLabel, "/.inner/bootstrap"
+	}
+	hs, e := noise.NewHandshakeState(noise.Config{CipherSuite: noise.NewCipherSuite(noise.DH25519, noise.CipherChaChaPoly, noise.HashSHA256), Random: rand.Reader, Pattern: noise.HandshakeNN, Initiator: true, Prologue: []byte(label), PresharedKey: psk, PresharedKeyPlacement: 0})
 	if e != nil {
 		return reply, errBad
 	}
@@ -71,7 +96,7 @@ func sharedPolicy(ctx context.Context, client *http.Client, c Config, material b
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	req, e := http.NewRequestWithContext(ctx, "POST", c.Remote+"/.inner/pairing", bytes.NewReader(hello))
+	req, e := http.NewRequestWithContext(ctx, "POST", c.Remote+route, bytes.NewReader(hello))
 	if e != nil {
 		return reply, errBad
 	}
@@ -101,6 +126,12 @@ func sharedPolicy(ctx context.Context, client *http.Client, c Config, material b
 	d.DisallowUnknownFields()
 	if d.Decode(&reply) != nil || d.Decode(new(any)) != io.EOF || reply.Version != 1 || reply.Endpoint != "" {
 		return policyReply{}, errBad
+	}
+	if bootstrap {
+		if (reply.Mode != "standard" && reply.Mode != "forward-secret") || !isShared(reply.Material) || !configuredKey(reply.Material) {
+			return policyReply{}, errBad
+		}
+		return reply, nil
 	}
 	switch reply.Mode {
 	case "off":

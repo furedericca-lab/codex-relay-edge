@@ -22,6 +22,7 @@ const ENVELOPE: &str = "zstd-r1";
 pub struct State {
     pub inner: Arc<inner::Server>,
     pub key: Zeroizing<Vec<u8>>,
+    pub bootstrap: bool,
     pub shared: Option<crate::shared_pair::Key>,
     pub cache: Arc<Cache>,
     pub slots: Arc<Semaphore>,
@@ -311,7 +312,8 @@ fn permitted_method(m: &str) -> bool {
 
 pub async fn handle(mut call: HttpCall, s: Arc<State>) -> Result<Out, PluginFault> {
     let route = call.request.uri.as_str();
-    if route == crate::shared_pair::ROUTE {
+    let bootstrap = route == crate::shared_pair::BOOTSTRAP;
+    if bootstrap || route == crate::shared_pair::ROUTE {
         if call.request.method != "POST"
             || h::one(&call.request.headers, "content-type") != Some(b"application/octet-stream")
             || h::has(&call.request.headers, "authorization")
@@ -320,7 +322,7 @@ pub async fn handle(mut call: HttpCall, s: Arc<State>) -> Result<Out, PluginFaul
         {
             return fail(400, "RELAY_PAIRING_FAILED")?.plain();
         }
-        if s.shared.is_none() {
+        if s.shared.is_none() || (bootstrap && !s.bootstrap) {
             return fail(409, "RELAY_PAIRING_UNAVAILABLE")?.plain();
         }
         let Ok(_permit) = s.slots.clone().try_acquire_owned() else {
@@ -328,7 +330,7 @@ pub async fn handle(mut call: HttpCall, s: Arc<State>) -> Result<Out, PluginFaul
         };
         let bytes = inner::collect(&mut call.request.body, crate::shared_pair::REQUEST_LEN).await?;
         return match tokio::task::spawn_blocking(move || {
-            crate::shared_pair::reply(s.shared.as_ref()?, &bytes, &s)
+            crate::shared_pair::reply(s.shared.as_ref()?, &bytes, &s, bootstrap)
         })
         .await
         .map_err(|_| fault())?
