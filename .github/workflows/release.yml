@@ -12,6 +12,11 @@ on:
         required: true
         type: boolean
         default: true
+      prerelease:
+        description: 'Mark the published release as a pre-release'
+        required: true
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -193,11 +198,12 @@ jobs:
             check_asset "orca/codex-relay-edge-orca-${ORCA_VERSION}-${platform}.zip"
           done
 
-      - name: Publish the complete GitHub pre-release
+      - name: Publish the complete GitHub release
         working-directory: release-assets/verified
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.rs.outputs.tag }}
+          PRERELEASE: ${{ inputs.prerelease }}
           RS_VERSION: ${{ needs.rs.outputs.version }}
           ORCA_VERSION: ${{ needs.orca.outputs.version }}
         run: |
@@ -215,10 +221,12 @@ jobs:
             echo 'The release tag does not point to the tested main commit.' >&2
             exit 1
           fi
-          gh release create "$TAG" ./* --verify-tag --draft --prerelease \
+          gh release create "$TAG" ./* --verify-tag --draft "--prerelease=$PRERELEASE" \
             --repo "$GITHUB_REPOSITORY" --title "Codex Relay Edge $TAG" \
             --notes "RS $RS_VERSION (Linux x64) and Orca $ORCA_VERSION (Windows x64, Linux x64/arm64), with SHA-256 checksums. Orca native desktop lifecycle verification is separate from CI."
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
             --jq '.assets[].name' | sort > ../uploaded-assets.txt
           printf '%s\n' ./* | sed 's#^./##' | sort | diff -u - ../uploaded-assets.txt
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+          latest=true
+          if [[ "$PRERELEASE" == true ]]; then latest=false; fi
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false "--latest=$latest"
