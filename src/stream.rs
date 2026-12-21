@@ -132,6 +132,9 @@ impl Download {
             _slot: slot,
         })
     }
+    pub(crate) fn drained(&self) -> bool {
+        self.ended && self.output.is_empty()
+    }
     fn flush(&mut self) -> Result<(), PluginFault> {
         let e = self.encoder.as_mut().ok_or_else(fault)?;
         e.flush().map_err(|_| fault())?;

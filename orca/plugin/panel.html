@@ -15,6 +15,7 @@
 <div class="line"><h2 id="connection">連線狀態</h2><span id="badge" role="status">讀取中</span></div>
 <dl>
 <dt>本機程序</dt><dd id="local">—</dd>
+<dt>內層加密</dt><dd id="inner">尚無連線</dd>
 <dt>運行中的對端</dt><dd id="remote">—</dd>
 <dt>全局壓縮</dt><dd id="mode" role="status">—</dd>
 <dt>Peer 版本</dt><dd id="version">—</dd>
@@ -40,13 +41,16 @@
 <input id="url" type="url" required autocomplete="off" spellcheck="false" placeholder="https://your-rs.example">
 <small>更換網址請重新輸入配對金鑰。只使用可信任的 RS，後續請求會傳送模型憑證與對話內容。</small>
 <label for="key">配對金鑰</label>
-<input id="key" type="password" required pattern="[A-Za-z0-9_\-]{32,128}" autocomplete="new-password" spellcheck="false" placeholder="輸入配對金鑰">
+<input id="key" type="password" required pattern="(?:[A-Za-z0-9_\-]{32,128}|cre2\.[A-Za-z0-9_\-]{86})" autocomplete="new-password" spellcheck="false" placeholder="輸入配對金鑰">
 <small id="location">~/.orca/codex-relay-edge/config.json</small>
 <details id="profile"><summary>Codex 選用設定檔</summary>
 <label>模型金鑰環境變數名稱<input id="env" value="OPENAI_API_KEY"></label>
 <label>Codex 設定目錄（選填）<input id="home" placeholder="預設為使用者的 .codex"></label></details>
 <div class="buttons"><button id="save" class="primary" type="submit" disabled>應用並儲存</button></div>
 </form>
+<p id="pairPolicy" role="status">可信對端政策尚未確認</p>
+<button type="button" id="enableEncryption" hidden>啟用加密連線</button>
+<button type="button" id="authorizeLegacy" hidden>我確認這是舊版 RS，以原有 HTTPS 連線</button>
 <div id="manual" hidden><button id="openCodex">用專用設定檔開 Codex</button>
 <details><summary>本機程序</summary><p>移除專用設定會停止程序，但保留連線設定檔。</p>
 <div class="buttons"><button id="remove">移除專用設定</button></div></details></div>

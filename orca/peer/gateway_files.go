@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"io"
@@ -53,6 +54,9 @@ type connection struct {
 }
 
 func (g *gateway) saveConnection(c Config) error {
+	if !keyRE.MatchString(c.Key) {
+		return errBad
+	}
 	data, err := json.MarshalIndent(connection{Endpoint: c.Remote, Key: c.Key}, "", "  ")
 	if err != nil {
 		return err
@@ -84,7 +88,7 @@ func (g *gateway) loadConnection(setupEndpoint string) (Config, error) {
 	}
 	c.Remote, err = cliEndpoint(pair.Endpoint)
 	c.Key = pair.Key
-	if err != nil || !c.valid() {
+	if err != nil || !c.valid() || !keyRE.MatchString(c.Key) {
 		return c, errBad
 	}
 	return c, nil
@@ -106,7 +110,26 @@ func loadGateway(dir, remote string) (*Relay, error) {
 	if err != nil || c.Key == "" && mode == "compressed" {
 		return nil, errBad
 	}
-	g.direct.Store(mode != "compressed")
+	g.direct.Store(mode != "compressed" && !isEnrollment(c.Key))
+	g.enroll = &autoEnrollment{store: g, vault: osEnrollmentVault{}, trusted: originHTTP{sessions: tls.NewLRUClientSessionCache(8), pool: &originPool{}}}
+	// Migrate a pre-0.2.2 connection just once. Restarting a fresh, unverified installation
+	// does not convert it into a legacy authorization.
+	migrated, x := g.read("pair-migration-v1")
+	if x != nil {
+		return nil, x
+	}
+	if migrated == "" {
+		if c.Key != "" && mode != "" && !isEnrollment(c.Key) {
+			if x = g.store("legacy-authorization", enrollmentBinding(c)); x != nil {
+				return nil, x
+			}
+		}
+		if x = g.store("pair-migration-v1", "1"); x != nil {
+			return nil, x
+		}
+	} else if migrated != "1" {
+		return nil, errBad
+	}
 	r, err := makeRelay(c, nil)
 	if err != nil {
 		return nil, err

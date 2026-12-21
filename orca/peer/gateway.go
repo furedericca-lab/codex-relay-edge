@@ -16,6 +16,7 @@ type gateway struct {
 	supervised bool
 	direct     atomic.Bool
 	changes    sync.Mutex
+	enroll     *autoEnrollment
 }
 
 func (g *gateway) mode() string {
@@ -32,6 +33,34 @@ func (g *gateway) update(r *Relay, nonce string, m Command) Answer {
 	defer g.changes.Unlock()
 	c, _ := r.snapshot()
 	switch m.Op {
+	case "authorize_legacy":
+		if code := g.enroll.consentLegacy(context.Background(), c); code != "" {
+			return bad(code)
+		}
+		if result := r.probe(context.Background(), c); result != "reachable" {
+			return bad(result)
+		}
+		if g.store("mode", "compressed") != nil {
+			return bad("storage_failed")
+		}
+		g.direct.Store(false)
+		r.recordRemote(c.Revision, "reachable")
+	case "enable_encryption":
+		if g.enroll == nil || !keyRE.MatchString(c.Key) {
+			return bad("pair_origin_unverified")
+		}
+		if code := g.enroll.update(context.Background(), c, true); code != "" {
+			return bad(code)
+		}
+		if result := r.probe(context.Background(), c); result != "reachable" {
+			return bad(result)
+		}
+		// No mutation to the original connection file, endpoint, bearer or model configuration.
+		if g.store("mode", "compressed") != nil {
+			return bad("storage_failed")
+		}
+		g.direct.Store(false)
+		r.recordRemote(c.Revision, "reachable")
 	case "save_connection":
 		remote, err := cliEndpoint(m.Config.Remote)
 		if err != nil {
@@ -44,8 +73,9 @@ func (g *gateway) update(r *Relay, nonce string, m Command) Answer {
 		c.Key = m.Config.Key
 		c.Revision++
 		// Probe candidates separately: a rejected rotation must not change live status.
-		if result := r.probe(context.Background(), c); result != "reachable" {
-			return bad(result)
+		verified := r.probe(context.Background(), c)
+		if verified != "reachable" && verified != "pair_enable_required" && verified != "pair_legacy_consent_required" {
+			return bad(verified)
 		}
 		if g.saveConnection(c) != nil {
 			return bad("storage_failed")
@@ -53,13 +83,20 @@ func (g *gateway) update(r *Relay, nonce string, m Command) Answer {
 		if r.configure(c) != nil {
 			return bad("invalid_revision")
 		}
-		r.recordRemote(c.Revision, "reachable")
+		if isEnrollment(c.Key) {
+			g.direct.Store(false)
+		}
+		r.recordRemote(c.Revision, verified)
 	case "enable", "disable":
+		cEff, pol, code := g.enroll.effective(context.Background(), c)
+		if m.Op == "disable" && (code != "" || pol == "standard" || pol == "forward-secret" || isEnrollment(cEff.Key)) {
+			return bad("protected_route_required")
+		}
 		mode := "direct"
 		if m.Op == "enable" {
 			result := r.probe(context.Background(), c)
 			r.recordRemote(c.Revision, result)
-			if result != "reachable" {
+			if result != "reachable" && result != "pair_enable_required" && result != "pair_legacy_consent_required" {
 				return bad(result)
 			}
 			mode = "compressed"

@@ -17,26 +17,29 @@ type live struct {
 	streaming bool
 }
 type State struct {
-	Supervised bool     `json:"supervised,omitempty"`
-	Mode       string   `json:"mode,omitempty"`
-	Endpoint   string   `json:"endpoint,omitempty"`
-	HasKey     bool     `json:"hasKey,omitempty"`
-	Savings    *float64 `json:"savings,omitempty"`
-	Raw        int64    `json:"raw"`
-	Direct     int64    `json:"direct"`
-	Status     string   `json:"status"`
-	Instance   string   `json:"instance,omitempty"`
-	Version    string   `json:"version,omitempty"`
-	Revision   int      `json:"revision,omitempty"`
-	Remote     string   `json:"remote"`
-	LastError  string   `json:"lastError,omitempty"`
-	Waiting    int      `json:"waiting"`
-	Streaming  int      `json:"streaming"`
-	Total      int64    `json:"total"`
-	Retry      int64    `json:"retry"`
-	Up         int64    `json:"up"`
-	Down       int64    `json:"down"`
-	Events     []Event  `json:"events"`
+	PairPolicy      string   `json:"pairPolicy,omitempty"`
+	PairNeedsEnable bool     `json:"pairNeedsEnable,omitempty"`
+	Inner           string   `json:"inner,omitempty"`
+	Supervised      bool     `json:"supervised,omitempty"`
+	Mode            string   `json:"mode,omitempty"`
+	Endpoint        string   `json:"endpoint,omitempty"`
+	HasKey          bool     `json:"hasKey,omitempty"`
+	Savings         *float64 `json:"savings,omitempty"`
+	Raw             int64    `json:"raw"`
+	Direct          int64    `json:"direct"`
+	Status          string   `json:"status"`
+	Instance        string   `json:"instance,omitempty"`
+	Version         string   `json:"version,omitempty"`
+	Revision        int      `json:"revision,omitempty"`
+	Remote          string   `json:"remote"`
+	LastError       string   `json:"lastError,omitempty"`
+	Waiting         int      `json:"waiting"`
+	Streaming       int      `json:"streaming"`
+	Total           int64    `json:"total"`
+	Retry           int64    `json:"retry"`
+	Up              int64    `json:"up"`
+	Down            int64    `json:"down"`
+	Events          []Event  `json:"events"`
 }
 type Stats struct {
 	sync.Mutex
@@ -116,7 +119,7 @@ func (x *Stats) end(id int64, k, why string) {
 	}
 	x.event(k, id, time.Since(v.since).Milliseconds(), why)
 }
-func (x *Stats) resetRemote()       { x.Lock(); defer x.Unlock(); x.s.Remote = "untested" }
+func (x *Stats) resetRemote()       { x.Lock(); defer x.Unlock(); x.s.Remote = "untested"; x.s.Inner = "" }
 func (x *Stats) setRemote(s string) { x.Lock(); defer x.Unlock(); x.s.Remote = s }
 func (x *Stats) raw(n int64) {
 	x.Lock()

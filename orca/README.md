@@ -1,8 +1,12 @@
 # Codex Relay Edge for Orca
 
-[English overview](../README.md) · [繁體中文](../README.zh.md) · [Build the ZIP](#build-and-verification)
+[English overview](../README.md) · [Chinese overview](../README.zh.md) · [Build the ZIP](#build-and-verification)
 
-**Orca 0.2.0** uses one local gateway for all connected conversations. Choose how Codex connects to it:
+For the operator's direct origin requirements, see [inner transport setup](../README.md#optional-protect-traffic-inside-https). Keep your existing URL and bearer. Under **Connection Settings**, the peer verifies the RS policy separately. If RS requires a protected tier, choose **Enable encrypted connection** once per device. No manual key paste, separate algorithm selector, or per-device registration in RS is needed. The second status line reports the last actual protected transmission. After quitting/reopening or restarting the computer, starting the same peer reuses its saved enrollment and negotiates a fresh live session. A new installation needs its own one-time click. When installing against a known legacy-only RS, explicitly authorize legacy HTTPS after discovery reports no pairing record; this cannot override a trusted pin or TLS error.
+
+The standard tier stores the RS public identity in private local state. The high-tier credential never enters the desktop config file: Windows uses Credential Manager, Linux uses the login collection of the Secret Service API. Unlock the vault before using high mode. Headless WSL without Secret Service cannot persist a high-tier enrollment; the peer reports this rather than falling back to a plaintext secret file. An unavailable or changed control identity blocks a protected route. High pairing is shared within this RS authorization group only; independent RS deployments need independent credentials.
+
+**Orca 0.2.2** uses one local gateway for all connected conversations. Choose how Codex connects to it:
 
 | Setup | How to start Codex | What the panel controls |
 | --- | --- | --- |
@@ -67,7 +71,7 @@ After the initial panel setup, wait for active replies to finish. Press **停止
 Description=Codex Relay Edge local gateway
 
 [Service]
-ExecStart=%h/.local/share/codex-relay-edge/linux-x64/0.2.0/codex-relay-peer gateway
+ExecStart=%h/.local/share/codex-relay-edge/linux-x64/0.2.2/codex-relay-peer gateway
 Restart=always
 RestartSec=2
 UMask=0077
@@ -88,7 +92,7 @@ This starts with the user manager; it does not boot WSL. **停止程序** stops 
 
 **Windows:** For an optional per-user logon task, use these separate fields:
 
-- Program: `%LOCALAPPDATA%\CodexRelayEdge\windows-x64\0.2.0\codex-relay-peer.exe` (resolve the absolute path for the current account).
+- Program: `%LOCALAPPDATA%\CodexRelayEdge\windows-x64\0.2.2\codex-relay-peer.exe` (resolve the absolute path for the current account).
 - Arguments: `gateway`. Do not put the pairing key in the task.
 
 ### 2. Point the default provider at the local gateway
@@ -158,6 +162,8 @@ For a disposable native Windows test user with the port unused and no installed 
 ## Protocol and process isolation
 
 The peer speaks the public `zstd-r1` protocol (including request-prefix reuse, negotiated dictionaries, a single signalled cache-miss retry and byte-exact SSE). The client does not change the RS server’s 64 ms/96 KiB flush policy.
+
+For verified Off, the gateway rechecks the pinned policy origin before every plaintext or compressed dispatch without inner encryption. This includes ordinary direct mode. Protected requests keep their verified lease, refreshed before expiry, and do not add a control round trip on a healthy warm lane. A cached Off status cannot authorize a subsequent request. The foreground `run` command does not enroll or track this policy; use the Orca gateway for protected traffic.
 
 The control channel is same-user only (Windows named pipe; Linux 0700 runtime directory/0600 Unix socket); credentials are transferred to the verified peer in memory. Windows requires an independent process outside the GUI job. In a Linux desktop app unit the launcher uses a temporary user scope or fails closed; the plugin does not install a login service.
 

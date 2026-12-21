@@ -2,22 +2,22 @@
 
 [English](README.md) · **繁體中文**
 
-**RS 0.2.0 · Orca 0.2.0**
+**RS 0.2.2 · Orca 0.2.2** · 原始碼版本
 
 Codex Relay Edge 壓縮電腦與 Codex Proxy RS 之間的請求與串流回應。在 Orca 切換壓縮時，不會中斷正在接收的回覆。如果伺服器已啟用 RS 插件，請直接看[第 2 步](#2-在電腦安裝-orca-插件)。
 
 ## 安裝包
 
-請[從原始碼建置](#從原始碼建置)，或到 [Releases](https://github.com/furedericca-lab/codex-relay-edge/releases) 尋找與下表檔名完全相同的安裝包。Orca ZIP 包含桌面面板和[無桌面 CLI](#wsl-與無桌面終端)。WSL 請選用發行版架構對應的 Linux ZIP。
+請到 [Releases](https://github.com/furedericca-lab/codex-relay-edge/releases) 下載對應的安裝包。下表是 0.2.2 的檔名；若 Releases 尚無 0.2.2，請使用最新已發佈版本，或[從原始碼建置 0.2.2](#從原始碼建置)。Orca ZIP 包含桌面面板和[無桌面 CLI](#wsl-與無桌面終端)。WSL 請選用發行版架構對應的 Linux ZIP。
 
 | 安裝位置 | 平台 | 檔名 |
 | --- | --- | --- |
-| RS 伺服器 | Linux x64 | `codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz` |
-| Orca／CLI | Windows x64 | `codex-relay-edge-orca-0.2.0-windows-x64.zip` |
-| Orca／CLI | Linux x64 | `codex-relay-edge-orca-0.2.0-linux-x64.zip` |
-| Orca／CLI | Linux ARM64 | `codex-relay-edge-orca-0.2.0-linux-arm64.zip` |
+| RS 伺服器 | Linux x64 | `codex-relay-edge-0.2.2-x86_64-unknown-linux-gnu.tar.gz` |
+| Orca／CLI | Windows x64 | `codex-relay-edge-orca-0.2.2-windows-x64.zip` |
+| Orca／CLI | Linux x64 | `codex-relay-edge-orca-0.2.2-linux-x64.zip` |
+| Orca／CLI | Linux ARM64 | `codex-relay-edge-orca-0.2.2-linux-arm64.zip` |
 
-請用對應的 `.sha256` 檔案驗證安裝包。以 Linux x64 用戶端為例，在下載資料夾執行 `sha256sum -c codex-relay-edge-orca-0.2.0-linux-x64.zip.sha256`。Windows 請在 PowerShell 執行 `Get-FileHash .\codex-relay-edge-orca-0.2.0-windows-x64.zip -Algorithm SHA256`，再比對雜湊值。
+請用對應的 `.sha256` 檔案驗證安裝包。以 Linux x64 用戶端為例，在下載資料夾執行 `sha256sum -c codex-relay-edge-orca-0.2.2-linux-x64.zip.sha256`。Windows 請在 PowerShell 執行 `Get-FileHash .\codex-relay-edge-orca-0.2.2-windows-x64.zip -Algorithm SHA256`，再比對雜湊值。
 
 ## 1. 在伺服器安裝 RS 插件
 
@@ -27,6 +27,30 @@ Codex Relay Edge 壓縮電腦與 Codex Proxy RS 之間的請求與串流回應�
 2. 上傳整個 **`.tar.gz`**，不用解壓。確認預覽名稱是 **Codex Relay Edge**。
 3. 將 **`relay-key`** 設成 32–128 字元的隨機金鑰，可用英文字母、數字、連字號和底線。儲存並啟用。
 4. 第 2 步會用到同一把配對金鑰。對端網址是 `https://YOUR-RS-HOST/v1/compress`。既有的 RS 模型金鑰與一般模型路由維持不變。
+
+### 選用：在 HTTPS 內再加密
+
+RS 只有一個內層傳輸選單，預設「關閉」。關閉只停用內層加密，仍走 zstd-r1 壓縮與 HTTPS；開啟「標準」或「前向保密」會在壓縮後加密。資料面的 TLS 終結點仍可看到外層端點、流量長度及時間；對話、模型憑證與快取 ID 位於內層。
+
+| RS 檔位 | 完成可信配對後的資料傳輸 |
+| --- | --- |
+| 關閉 `off` | 原壓縮協定，無內層加密。舊客戶端維持原網址與金鑰。 |
+| 標準 `standard` | RFC 9180 HPKE：X25519、HKDF-SHA256、ChaCha20-Poly1305。已有公鑰時首請求不多等一個握手往返。舊私鑰外洩後無法補救已錄下的流量。 |
+| 前向保密 `forward-secret` | `Noise_NNpsk0_25519_ChaChaPoly_SHA256`，使用獨立配對祕密與每次會話的臨時金鑰。冷連線多一個往返，熱會話可重用，不送早期應用資料。 |
+
+**每個 RS 設定一次獨立配對入口。** 若對話網址為 `https://HOST/v1/compress`，將 DNS-only 的 `relay-pair.HOST:9443` 直指 RS。為它配置獨立的公開受信 TLS 憑證；唯一 DNS SAN 必須是該完整主機名，私鑰不交給 CDN。在 RS 設定 `inner-public-endpoint`、`pair-origin-listen`、`pair-origin-cert`、`pair-origin-key`（PEM 絕對路徑，私鑰權限 `0600`）。Orca 不信任本機新增根憑證、萬用憑證或轉址，首次成功後也會固定公開身分。首次配對仍取決於該獨立域名與公信憑證的控制權。
+
+`pair-origin-trusted-bearer` 是部署者確認原授權憑證尚未暴露，與選檔分開。若 bearer 曾經不可信 TLS 中轉，須先換新；關閉內層、走舊協定後它也可能再次暴露，不可再拿已暴露的憑證做新配對。前向保密需在 RS 設一次獨立 `inner-key`，可由插件二進位的 `--generate-inner-key` 產生；不拿 bearer 當加密金鑰。每個獨立 RS／授權群組使用自己的金鑰。
+
+Orca 可沿用最多 40 秒的受信加密政策，並在到期前更新。快取的「關閉」只供顯示：每次要送出沒有內層加密的 zstd/HTTPS 請求，或「停用壓縮」走直連時，gateway 都會在準備完本機請求後再向已釘選的獨立入口確認。這會多一次控制請求。已釘選的查詢可以重用短效 HTTPS 連線，必要時重新建立並驗證；即使重用連線，也必須收到最新、不可快取的政策。控制請求不含對話或認證金鑰；無法驗證時在本機擋下。快取未命中且尚未呼叫模型的重送，也會重新確認。
+
+已移轉的舊設定在沒有配對 DNS 記錄時可繼續使用，顯示「未驗證的舊版連線」。全新安裝連已知舊版 RS 時，須先明確確認一次。這個例外綁定原網址與認證金鑰，不能覆蓋已記錄的身分、TLS 驗證失敗或已驗證的加密政策。請勿透過未驗證的路徑傳送機密內容。
+
+RS 設定切換不能收回切換前已獲准並送出的請求。計畫切換時，先確認客戶端讀到新的加密政策再繼續傳送敏感資料。舊客戶端會在強制加密的中轉入口被拒絕，但請求可能已送到資料面的 TLS 終結端。此插件不管理 gateway 以外的普通 `/v1/*` 請求。Orca 第二行顯示上次觀察到的演算法，RS 顯示目前設定與上次通過驗證的請求。
+
+反向代理須保留 `/v1/compress/.inner/` 的 `X-Cre-Session` 與 `X-Cre-Frame` 請求標頭，請勿記錄兩者。後者至多 384 個 Base64URL 字元，只承載已認證的密文；大訊息仍走 HTTP 正文。無法辨識的封包不會改送明文或重試執行狀態不明的模型操作。
+
+請把 `inner-state-dir` 放在持久本機磁碟，整體備份及還原私鑰、公開身分標記及 SQLite 防重放紀錄。狀態不一致時拒絕。防重放涵蓋同一實例的程序重啟，不支援多個獨立實例各自受理同一配對。下方數據為歷史壓縮數據。
 
 ## 2. 在電腦安裝 Orca 插件
 
@@ -97,7 +121,7 @@ Codex Relay Edge 壓縮電腦與 Codex Proxy RS 之間的請求與串流回應�
 python3 orca/package.py --target linux-x64
 ```
 
-以 Linux x64 為例，請解壓 `dist/codex-relay-edge-orca-0.2.0-linux-x64.zip`，再依[第 2 步](#2-在電腦安裝-orca-插件)安裝。
+以 Linux x64 為例，請解壓 `dist/codex-relay-edge-orca-0.2.2-linux-x64.zip`，再依[第 2 步](#2-在電腦安裝-orca-插件)安裝。
 
 **RS：** 在 Linux x64 安裝 Rust 1.99.1、C 編譯器、Git、Python 3 和 binutils。打包腳本會執行 Rust 測試並驗證安裝包。
 
@@ -106,7 +130,7 @@ git clone --depth 1 --branch v3.68.0-rc.1 https://github.com/zyycn/codex-proxy-r
 RS_SRC=/tmp/rs-release ./scripts/package.sh
 ```
 
-安裝包與校驗檔會寫到 `dist/`。維護者可以在 `main` 手動執行 [Release RS and Orca](https://github.com/furedericca-lab/codex-relay-edge/actions/workflows/release.yml)，填入對應 RS 版本的數字 tag（如 `0.2`），或對應 Orca 版本的 tag（如 `orca-0.2.0`）。兩端建置都通過才會發佈，預設為正式版；只想建置、不發佈時，取消勾選 **Publish to GitHub Releases**。
+安裝包與校驗檔會寫到 `dist/`。維護者可以在 `main` 手動執行 [Release RS and Orca](https://github.com/furedericca-lab/codex-relay-edge/actions/workflows/release.yml)，填入對應 RS 版本的數字 tag（如 `0.2.2`），或對應 Orca 版本的 tag（如 `orca-0.2.2`）。兩端建置都通過才會發佈，預設為正式版；只想建置、不發佈時，取消勾選 **Publish to GitHub Releases**。
 
 ## 中繼功能
 
@@ -128,3 +152,5 @@ RS_SRC=/tmp/rs-release ./scripts/package.sh
 | 最大 SSE 串流間隔（p95） | 5.82 秒 | 11.20 秒 |
 
 流量統計包含封包標頭、丟失封包、重傳和失敗嘗試。以上是中繼服務的歷史實測。
+
+開發驗證：`scripts/verify-inner.sh quick` 執行單元與介面測試；`artifact`、`stock`、`warm`、`policy`、`weaknet` 分別覆蓋封裝相容性、官方主機、熱連線、持續政策流量及弱網效能。依指令提示提供本機測試素材，不需正式服務憑據。

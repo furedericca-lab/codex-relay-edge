@@ -25,7 +25,7 @@ func TestIsolatedOfficialRS(t *testing.T) {
 	}
 	// The QA harness passes ephemeral credentials by anonymous stdin only.
 	var in liveFixture
-	if json.NewDecoder(io.LimitReader(os.Stdin, 8192)).Decode(&in) != nil || !keyRE.MatchString(in.Pair) || !strings.HasPrefix(in.Model, "Bearer ") {
+	if json.NewDecoder(io.LimitReader(os.Stdin, 8192)).Decode(&in) != nil || !validKey(in.Pair) || !strings.HasPrefix(in.Model, "Bearer ") {
 		t.Fatal("missing lab config")
 	}
 	upstream, _ := url.Parse("http://127.0.0.1:18180")
@@ -88,7 +88,7 @@ func TestIsolatedOfficialRS(t *testing.T) {
 	}
 	bad := c
 	bad.Key = strings.Repeat("z", 39)
-	if r.probe(context.Background(), bad) != "pair_auth_failed" {
+	if got := r.probe(context.Background(), bad); (isEnrollment(in.Pair) && got == "reachable") || (!isEnrollment(in.Pair) && got != "pair_auth_failed") {
 		t.Fatal("real bad key not rejected")
 	}
 	mk := func(s string) []byte {

@@ -1,6 +1,6 @@
 use crate::{
     cache::{self, Cache, Side, Sum},
-    headers as h,
+    headers as h, inner,
     stream::{Download, fault},
 };
 use gateway_plugin_sdk::{
@@ -8,7 +8,7 @@ use gateway_plugin_sdk::{
     call::middleware::{MiddlewareHeader as Header, http as wire},
     client::{
         CallReply, HttpBody, HttpCall, HttpFrame, HttpResponse, MiddlewareInput, MiddlewareOutput,
-        PluginCall, ResponseStream,
+        PluginCall, PullResponseFuture, PullResponseStream, ResponseStream,
     },
 };
 use serde_json::json;
@@ -20,6 +20,7 @@ use zeroize::Zeroizing;
 const CAP: usize = 16 * 1024 * 1024;
 const ENVELOPE: &str = "zstd-r1";
 pub struct State {
+    pub inner: Arc<inner::Server>,
     pub key: Zeroizing<Vec<u8>>,
     pub cache: Arc<Cache>,
     pub slots: Arc<Semaphore>,
@@ -40,8 +41,172 @@ impl MiddlewareOutput for Out {
         Ok(self.0)
     }
 }
-type ResultOut = Result<Out, PluginFault>;
-
+enum Reply {
+    Plain(HttpResponse),
+    Stream(wire::Response, Box<Download>),
+}
+type ResultOut = Result<Reply, PluginFault>;
+impl Reply {
+    fn plain(self) -> Result<Out, PluginFault> {
+        match self {
+            Self::Plain(x) => Ok(Out(x.into_reply()?)),
+            Self::Stream(head, source) => stream_reply(head, source),
+        }
+    }
+    async fn seal(
+        self,
+        mut w: inner::Writer,
+        server: Arc<inner::Server>,
+    ) -> Result<Out, PluginFault> {
+        let (status, hs, src) = match self {
+            Self::Plain(r) => (r.status, r.headers, SealBody::Plain(r.body)),
+            Self::Stream(r, b) => (r.status, r.headers, SealBody::Stream(b)),
+        };
+        let m = inner::Meta::response(status, &hs).ok_or_else(fault)?;
+        let mut pending = std::mem::take(&mut w.prefix);
+        pending.extend(w.record(b'H', &m.encode().ok_or_else(fault)?)?);
+        let src = match src {
+            SealBody::Plain(mut b) => {
+                // All ordinary replies here are small codec errors/probes or a verified bodyless response.
+                // The complete authenticated result fits the SDK inline response rather than a new RPC stream.
+                let body = inner::collect(&mut b, 2048).await?;
+                pending.extend(server.finish_data(w, &body)?);
+                let mut resp = HttpResponse::new(200, HttpBody::from_bytes(pending));
+                resp.headers = outer_headers();
+                return Ok(Out(resp.into_reply()?));
+            }
+            v => v,
+        };
+        let stream = Sealed {
+            writer: Some(w),
+            server,
+            source: src,
+            pending: pending.into(),
+            join_header: true,
+            done: false,
+        };
+        stream_reply(
+            wire::Response {
+                status: 200,
+                version: wire::Version::Http11,
+                headers: outer_headers(),
+                body: wire::Body::Stream,
+                response: None,
+                session: false,
+            },
+            Box::new(stream),
+        )
+    }
+}
+fn outer_headers() -> Vec<Header> {
+    vec![
+        h::val("content-type", "application/octet-stream"),
+        h::val("cache-control", "no-store, no-transform"),
+        h::val("x-accel-buffering", "no"),
+    ]
+}
+fn stream_reply(
+    meta: wire::Response,
+    stream: Box<dyn PullResponseStream>,
+) -> Result<Out, PluginFault> {
+    Ok(Out(CallReply::stream(
+        serde_json::to_value(meta).map_err(|_| fault())?,
+        vec![],
+        ResponseStream::pull(stream),
+    )))
+}
+enum SealBody {
+    Plain(HttpBody),
+    Stream(Box<Download>),
+}
+struct Sealed {
+    writer: Option<inner::Writer>,
+    server: Arc<inner::Server>,
+    source: SealBody,
+    pending: std::collections::VecDeque<u8>,
+    join_header: bool,
+    done: bool,
+}
+impl Sealed {
+    async fn pull(&mut self) -> Result<Option<Vec<u8>>, PluginFault> {
+        loop {
+            // The encrypted header rides on the first available compressed bytes. Do not add
+            // a timer or wait for a future chunk once any useful bytes can be forwarded.
+            if !self.pending.is_empty() && !std::mem::take(&mut self.join_header) {
+                let mut v = vec![0];
+                v.extend(
+                    self.pending
+                        .drain(..self.pending.len().min(crate::stream::RPC_DATA_BYTES)),
+                );
+                return Ok(Some(v));
+            }
+            if self.done {
+                return Ok(None);
+            }
+            let chunk = match &mut self.source {
+                SealBody::Plain(b) => match b.read().await? {
+                    None => None,
+                    Some(HttpFrame::Data(x)) => Some(x),
+                    _ => return Err(fault()),
+                },
+                SealBody::Stream(b) => match b.next().await.transpose()? {
+                    None => None,
+                    Some(x) if x.first() == Some(&0) => Some(x[1..].to_vec()),
+                    _ => return Err(fault()),
+                },
+            };
+            match chunk {
+                Some(x) => {
+                    let terminal = matches!(&self.source, SealBody::Stream(b) if b.drained());
+                    let mut chunks = x
+                        .chunks(if terminal {
+                            inner::MAX_RECORD - 17
+                        } else {
+                            inner::MAX_RECORD
+                        })
+                        .peekable();
+                    while let Some(c) = chunks.next() {
+                        if terminal && chunks.peek().is_none() {
+                            self.done = true;
+                            self.pending.extend(
+                                self.server
+                                    .finish_data(self.writer.take().ok_or_else(fault)?, c)?,
+                            );
+                        } else {
+                            self.pending
+                                .extend(self.writer.as_mut().ok_or_else(fault)?.record(b'D', c)?)
+                        }
+                    }
+                    if terminal && !self.done {
+                        self.done = true;
+                        self.pending.extend(
+                            self.server
+                                .finish_data(self.writer.take().ok_or_else(fault)?, &[])?,
+                        );
+                    }
+                }
+                None => {
+                    self.done = true;
+                    self.pending.extend(
+                        self.server
+                            .finish_data(self.writer.take().ok_or_else(fault)?, &[])?,
+                    )
+                }
+            }
+        }
+    }
+}
+impl PullResponseStream for Sealed {
+    fn next(&mut self) -> PullResponseFuture<'_> {
+        Box::pin(async move {
+            let r = self.pull().await;
+            if r.is_err() {
+                self.done = true
+            }
+            r.transpose()
+        })
+    }
+}
 fn simple(code: u16, body: Vec<u8>, headers: Vec<Header>) -> ResultOut {
     let mut r = HttpResponse::new(
         code,
@@ -52,7 +217,7 @@ fn simple(code: u16, body: Vec<u8>, headers: Vec<Header>) -> ResultOut {
         },
     );
     r.headers = headers;
-    Ok(Out(r.into_reply()?))
+    Ok(Reply::Plain(r))
 }
 fn fail(code: u16, name: &str) -> ResultOut {
     simple(
@@ -143,7 +308,101 @@ fn permitted_method(m: &str) -> bool {
     matches!(m, "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE")
 }
 
-pub async fn handle(call: HttpCall, s: Arc<State>) -> ResultOut {
+pub async fn handle(mut call: HttpCall, s: Arc<State>) -> Result<Out, PluginFault> {
+    let route = call.request.uri.as_str();
+    if route == inner::HELLO {
+        if call.request.method != "POST" {
+            return fail(405, "RELAY_HTTP_ONLY")?.plain();
+        }
+        let _permit = s.slots.clone().try_acquire_owned().map_err(|_| fault())?;
+        let bytes = inner::collect(&mut call.request.body, 112).await?;
+        return match s.inner.hello(&bytes) {
+            Some(v) => {
+                // The complete handshake reply is not a stream. Preserve cache and
+                // transformation controls, without a streaming proxy hint or HTTP chunks.
+                let length = v.len().to_string();
+                simple(
+                    200,
+                    v,
+                    vec![
+                        h::val("content-type", "application/octet-stream"),
+                        h::val("cache-control", "no-store, no-transform"),
+                        h::val("content-length", length.into_bytes()),
+                    ],
+                )?
+                .plain()
+            }
+            None => fail(401, "RELAY_INNER_AUTH")?.plain(),
+        };
+    }
+    if route == inner::DATA || route == inner::FIRST {
+        let is_first = route == inner::FIRST;
+        if call.request.method != "POST" {
+            return fail(405, "RELAY_HTTP_ONLY")?.plain();
+        }
+        let slot = s.slots.clone().try_acquire_owned().map_err(|_| fault())?;
+        if is_first && s.inner.mode != inner::Mode::Standard {
+            return fail(426, "RELAY_POLICY_REQUIRES_VERIFICATION")?.plain();
+        }
+        let session = if is_first {
+            None
+        } else {
+            match h::one(&call.request.headers, "x-cre-session").and_then(|id| s.inner.take(id)) {
+                Some(v) => Some(v),
+                None => return fail(401, "RELAY_INNER_AUTH")?.plain(),
+            }
+        };
+        let bytes = if h::has(&call.request.headers, "x-cre-frame") {
+            use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD as U};
+            let inline = h::one(&call.request.headers, "x-cre-frame")
+                .filter(|v| v.len() <= 384)
+                .and_then(|v| U.decode(v).ok())
+                .filter(|v| !v.is_empty() && v.len() <= 288);
+            let Some(frame) = inline else {
+                return fail(400, "RELAY_BAD_INNER_FRAME")?.plain();
+            };
+            if is_first || call.request.body.read().await?.is_some() {
+                return fail(400, "RELAY_BAD_INNER_FRAME")?.plain();
+            }
+            frame
+        } else {
+            inner::collect(&mut call.request.body, inner::WIRE_MAX).await?
+        };
+        let opened = if let Some(ticket) = session {
+            ticket.open(&bytes)
+        } else {
+            let server = s.clone();
+            tokio::task::spawn_blocking(move || server.inner.first(&bytes, &server.key))
+                .await
+                .map_err(|_| fault())?
+        };
+        let Some(mut o) = opened else {
+            return fail(401, "RELAY_INNER_AUTH")?.plain();
+        };
+        if o.meta.status != 0
+            || !permitted_method(&o.meta.method)
+            || o.meta.path.starts_with("/v1/compress/.inner/")
+            || h::model_path(&o.meta.path).is_none()
+        {
+            return Err(fault());
+        }
+        call.request.method = std::mem::take(&mut o.meta.method);
+        call.request.uri = std::mem::take(&mut o.meta.path);
+        call.request.headers = o.meta.request_headers().ok_or_else(fault)?;
+        call.request.body = HttpBody::from_bytes(o.body);
+        // Only verified metadata reaches the original codec. Never send credentials in clear outside.
+        drop(slot);
+        s.inner.observe(o.writer.mode);
+        let server = s.inner.clone();
+        let reply = legacy(call, s, true).await?.seal(o.writer, server).await?;
+        return Ok(reply);
+    }
+    if s.inner.mode != inner::Mode::Off {
+        return fail(426, "RELAY_INNER_REQUIRED")?.plain();
+    }
+    legacy(call, s, false).await?.plain()
+}
+async fn legacy(call: HttpCall, s: Arc<State>, verified: bool) -> ResultOut {
     let HttpCall {
         mut request, next, ..
     } = call;
@@ -151,8 +410,11 @@ pub async fn handle(call: HttpCall, s: Arc<State>) -> ResultOut {
         return fail(404, "RELAY_ROUTE_NOT_FOUND");
     };
     let hs = &request.headers;
-    if !h::one(hs, "x-relay-key").is_some_and(|k| bool::from(k.ct_eq(&s.key))) {
+    if !verified && !h::one(hs, "x-relay-key").is_some_and(|k| bool::from(k.ct_eq(&s.key))) {
         return fail(401, "RELAY_UNAUTHORIZED");
+    }
+    if !verified {
+        s.inner.observe(inner::Mode::Off)
     }
     if h::one(hs, "x-relay-codec") != Some(ENVELOPE.as_bytes()) {
         return fail(406, "RELAY_REQUIRES_ZSTD");
@@ -333,7 +595,7 @@ pub async fn handle(call: HttpCall, s: Arc<State>) -> ResultOut {
     h::set(&mut out.headers, "x-accel-buffering", "no");
     if bodyless {
         out.body = HttpBody::empty();
-        return Ok(Out(out.into_reply()?));
+        return Ok(Reply::Plain(out));
     }
     h::set(&mut out.headers, "x-relay-codec", ENVELOPE);
     h::set(&mut out.headers, "content-type", "application/zstd");
@@ -355,11 +617,7 @@ pub async fn handle(call: HttpCall, s: Arc<State>) -> ResultOut {
         session: false,
     };
     let stream = Download::new(out.body, &dict, sse, remember, slot)?;
-    Ok(Out(CallReply::stream(
-        serde_json::to_value(response).map_err(|_| fault())?,
-        Vec::new(),
-        ResponseStream::pull(Box::new(stream)),
-    )))
+    Ok(Reply::Stream(response, Box::new(stream)))
 }
 #[cfg(test)]
 mod tests {

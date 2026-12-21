@@ -12,8 +12,8 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "0.2.0"
-MODS = ("github.com/Microsoft/go-winio", "github.com/klauspost/compress", "golang.org/x/sys", "golang.org/x/term")
+VERSION = "0.2.2"
+MODS = ("github.com/zalando/go-keyring","github.com/godbus/dbus/v5","github.com/danieljoos/wincred","github.com/breml/rootcerts","github.com/cloudflare/circl","github.com/flynn/noise","golang.org/x/crypto","github.com/Microsoft/go-winio", "github.com/klauspost/compress", "golang.org/x/sys", "golang.org/x/term")
 
 def main():
     p = argparse.ArgumentParser()
@@ -62,6 +62,7 @@ def main():
             f=next((f for f in (folder/"LICENSE",folder/"LICENSE.txt",folder/"COPYING") if f.is_file()),None)
             if not f: raise RuntimeError("Missing dependency license: "+m)
             shutil.copyfile(f,stage/"licenses"/(m.replace("/","_")+".txt"))
+            if m=="github.com/breml/rootcerts":shutil.copyfile(folder/"LICENSE.certificates",stage/"licenses"/"Mozilla-root-certificates.txt")
         a.output.mkdir(parents=True,exist_ok=True)
         out=a.output / f"codex-relay-edge-orca-{VERSION}-{a.target}.zip"
         with zipfile.ZipFile(out,"w") as z:

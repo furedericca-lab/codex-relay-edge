@@ -1,0 +1,70 @@
+[
+  {
+    "meta": {
+      "m": "PATCH",
+      "p": "/v1/compress/custom?rank=1&tag=a%2Fb&tag=x+y",
+      "h": {
+        ":2": [],
+        "authorization": [
+          "Bearer synthetic.test.only"
+        ],
+        "x-codex-trace": [
+          "identical",
+          "identical",
+          "last"
+        ],
+        "x-relay-base": [
+          "abababababababababababababababababababababababababababababababab"
+        ],
+        "x-relay-id": [
+          "not-a-digest"
+        ]
+      }
+    },
+    "hex": "e105ff002c2f76312f636f6d70726573732f637573746f6d3f72616e6b3d31267461673d6125324662267461673d782b7900000004040101001a4265617265722073796e7468657469632e746573742e6f6e6c79ff000d782d636f6465782d74726163650300096964656e746963616c00096964656e746963616c00046c617374030180abababababababababababababababababababababababababababababababab0201000c6e6f742d612d64696765737400"
+  },
+  {
+    "meta": {
+      "s": 429,
+      "h": {
+        ":0": [],
+        ":2": [],
+        ":5": [],
+        "retry-after": [
+          "2"
+        ],
+        "x-request-id": [
+          "first",
+          "second"
+        ]
+      }
+    },
+    "hex": "e1000001ad002502ff000b72657472792d61667465720100013209020005666972737400067365636f6e6400"
+  },
+  {
+    "meta": {
+      "m": "GET",
+      "p": "/v1/compress/models",
+      "h": {},
+      "i": 120,
+      "a": "bearer.test.not-a-token",
+      "r": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "k": "Hx4dHBsaGRgXFhUUExIREA8ODQwLCgkIBwYFBAMCAQA"
+    },
+    "hex": "e10202000000000001000000000000007800176265617265722e746573742e6e6f742d612d746f6b656e000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f1f1e1d1c1b1a191817161514131211100f0e0d0c0b0a09080706050403020100"
+  },
+  {
+    "meta": {
+      "m": "HEAD",
+      "p": "/v1/compress/responses",
+      "h": {
+        ":2": [],
+        ":9": [],
+        "x-relay-id": [
+          "F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0"
+        ]
+      }
+    },
+    "hex": "e103010000020401020100404630463046304630463046304630463046304630463046304630463046304630463046304630463046304630463046304630463046304630463046304630463000"
+  }
+]

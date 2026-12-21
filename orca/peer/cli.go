@@ -110,9 +110,9 @@ func cliProfile(home, env string) error {
 }
 
 func pipeKey(r io.Reader) ([]byte, error) {
-	// The extra byte detects overlong input; permit at most CRLF after 128 ASCII bytes.
-	b, e := io.ReadAll(io.LimitReader(r, 131))
-	if e != nil || len(b) > 130 {
+	// The extra byte detects overlong input; permit at most CRLF after 172 ASCII bytes including an optional public pin.
+	b, e := io.ReadAll(io.LimitReader(r, 175))
+	if e != nil || len(b) > 174 {
 		clear(b)
 		return nil, errors.New("invalid pairing key from stdin")
 	}
@@ -120,7 +120,7 @@ func pipeKey(r io.Reader) ([]byte, error) {
 	if len(k) == len(b) {
 		k = bytes.TrimSuffix(k, []byte("\n"))
 	}
-	if !keyRE.Match(k) {
+	if !validKey(string(k)) {
 		clear(b)
 		return nil, errors.New("invalid pairing key from stdin")
 	}
@@ -171,9 +171,9 @@ func promptKey(ctx context.Context, piped bool) ([]byte, error) {
 		if !piped && errors.Is(r.err, io.EOF) {
 			return nil, context.Canceled
 		}
-		if r.err != nil || !keyRE.Match(r.key) {
+		if r.err != nil || !validKey(string(r.key)) {
 			clear(r.key)
-			return nil, errors.New("invalid pairing key (use 32 to 128 letters, digits, hyphens or underscores)")
+			return nil, errors.New("invalid pairing key or pinned RS public key")
 		}
 		return r.key, nil
 	}

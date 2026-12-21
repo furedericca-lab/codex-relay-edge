@@ -36,6 +36,7 @@ func view(r *Relay, nonce string) Answer {
 		s.Supervised = r.gateway.supervised
 		s.Endpoint = c.Remote
 		s.HasKey = c.Key != ""
+		s.PairPolicy, s.PairNeedsEnable = r.gateway.enroll.display(c)
 	}
 	return Answer{OK: true, State: &s}
 }
@@ -124,6 +125,11 @@ func serveRelay(r *Relay) int {
 	}
 	nonce := hex.EncodeToString(buf[:])
 	stop := make(chan struct{}, 1)
+	refreshDone := make(chan struct{})
+	defer close(refreshDone)
+	if r.enrollment() != nil {
+		go r.watchPolicy(refreshDone)
+	}
 	h := localHTTPServer(r)
 	done := make(chan struct{})
 	go func() { _ = h.Serve(httpL); close(done) }()
@@ -135,7 +141,7 @@ func serveRelay(r *Relay) int {
 			}
 			go func(conn net.Conn) {
 				defer conn.Close()
-				_ = conn.SetDeadline(time.Now().Add(7 * time.Second))
+				_ = conn.SetDeadline(time.Now().Add(18 * time.Second))
 				m, e := getCmd(conn)
 				if e != nil {
 					return
@@ -154,7 +160,7 @@ func serveRelay(r *Relay) int {
 					r.recordRemote(c.Revision, s)
 					a = view(r, nonce)
 					a.Probe = s
-				case "enable", "disable", "save_connection":
+				case "enable", "disable", "save_connection", "enable_encryption", "authorize_legacy":
 					if r.gateway != nil {
 						a = r.gateway.update(r, nonce, m)
 					}
@@ -198,7 +204,7 @@ func exchange(m Command) (Answer, error) {
 		return Answer{}, e
 	}
 	defer c.Close()
-	_ = c.SetDeadline(time.Now().Add(7 * time.Second))
+	_ = c.SetDeadline(time.Now().Add(18 * time.Second))
 	if e = json.NewEncoder(c).Encode(m); e != nil {
 		return Answer{}, e
 	}
@@ -214,7 +220,7 @@ var identRE = regexp.MustCompile("^[a-f0-9]{32}$")
 
 func control(m Command) Answer {
 	switch m.Op {
-	case "start", "apply", "status", "probe", "stop", "enable", "disable", "save_connection":
+	case "start", "apply", "status", "probe", "stop", "enable", "disable", "save_connection", "enable_encryption", "authorize_legacy":
 	default:
 		return bad("unknown_operation")
 	}

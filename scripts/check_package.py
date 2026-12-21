@@ -26,15 +26,22 @@ def check(path):
     checksum, name = path.with_name(path.name + ".sha256").read_text().split()
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     require(digest == checksum and name == path.name, "Bad release checksum.")
+    source = json.loads(PLUGIN.read_text())
+    resources = source.get("resources", {})
     with tarfile.open(path, "r:gz") as tf:
         parts = tf.getmembers()
         require(
-            sorted(m.name for m in parts) == [ENTRY, "plugin.json"]
+            sorted(m.name for m in parts) == sorted([ENTRY, "plugin.json", *resources])
             and all(m.isfile() and 0 < m.size <= LIMIT for m in parts),
-            "The RS archive must contain exactly two regular files.",
+            "The RS archive must contain only the declared regular files.",
         )
         metadata = json.load(tf.extractfile("plugin.json"))
         executable = tf.extractfile(ENTRY).read()
+        hashes={ENTRY: hashlib.sha256(executable).hexdigest()}
+        for resource in resources:
+            raw=tf.extractfile(resource).read()
+            require(raw==(PLUGIN.parent/resource).read_bytes(), "Unexpected packaged resource.")
+            hashes[resource]=hashlib.sha256(raw).hexdigest()
         require(tf.getmember(ENTRY).mode & 0o111, "Plugin entry point is not executable.")
     source = json.loads(PLUGIN.read_text())
     require(all(metadata.get(k) == v for k, v in source.items()), "Packaged manifest differs from source.")
@@ -42,7 +49,7 @@ def check(path):
         metadata.get("package") == {
             "protocolVersion": 7,
             "target": {"os": "linux", "architecture": "x86_64"},
-            "files": {ENTRY: hashlib.sha256(executable).hexdigest()},
+            "files": hashes,
         },
         "Unexpected RS package protocol, platform or executable digest.",
     )

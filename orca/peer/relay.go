@@ -21,7 +21,7 @@ import (
 	"github.com/klauspost/compress/zstd"
 )
 
-const version = "0.2.0"
+const version = "0.2.2"
 const codec = "zstd-r1"
 const bodyLimit = 16 << 20
 const window = 96 << 10
@@ -33,6 +33,7 @@ var keyRE = regexp.MustCompile("^[a-zA-Z0-9_-]{32,128}$")
 var pathRE = regexp.MustCompile("^[A-Za-z0-9._~:-]+$")
 var sessionRE = regexp.MustCompile("^[A-Za-z0-9._:-]{1,128}$")
 var errBad = errors.New("invalid configuration")
+var errPolicyChanged = errors.New("relay policy changed before dispatch")
 
 type Config struct {
 	Remote   string `json:"remote"`
@@ -42,7 +43,7 @@ type Config struct {
 
 func (c Config) valid() bool {
 	u, e := url.Parse(c.Remote)
-	return e == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil && u.RawQuery == "" && !u.ForceQuery && u.Fragment == "" && u.EscapedPath() == "/v1/compress" && keyRE.MatchString(c.Key) && c.Revision > 0
+	return e == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil && u.RawQuery == "" && !u.ForceQuery && u.Fragment == "" && u.EscapedPath() == "/v1/compress" && validKey(c.Key) && c.Revision > 0
 }
 func pathOK(u *url.URL) bool {
 	if u.IsAbs() || u.Host != "" || u.Fragment != "" || len(u.EscapedPath()) > 8192 || len(u.RawQuery) > 8192 || !strings.HasPrefix(u.EscapedPath(), "/v1/compress/") {
@@ -194,6 +195,7 @@ func prefix(a, b []byte) int {
 }
 
 type Relay struct {
+	lanes   lanePool
 	gateway *gateway
 	mu      sync.RWMutex
 	cfg     Config
@@ -243,7 +245,11 @@ func (r *Relay) configure(c Config) error {
 }
 func (r *Relay) snapshot() (Config, *cache) { r.mu.RLock(); defer r.mu.RUnlock(); return r.cfg, r.hist }
 func (r *Relay) probe(ctx context.Context, c Config) string {
-	if !keyRE.MatchString(c.Key) {
+	c, _, problem := r.enrollment().forDispatch(ctx, c)
+	if problem != "" {
+		return problem
+	}
+	if !validKey(c.Key) {
 		return "missing_pair_key"
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -257,8 +263,11 @@ func (r *Relay) probe(ctx context.Context, c Config) string {
 	req.Header.Set("X-Relay-Probe", "GET")
 	req.Header.Set("X-Relay-Id", digest(nil))
 	req.Header.Set("Accept-Encoding", "identity")
-	res, e := r.client.Do(req)
+	res, e := r.pairDo(req, c)
 	if e != nil {
+		if errors.Is(e, errInner) {
+			return "inner_auth_failed"
+		}
 		return "offline"
 	}
 	defer res.Body.Close()
@@ -306,9 +315,48 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		fail(w, 503, "LOCAL_BUSY")
 		return
 	}
-	c, hist := r.snapshot()
-	// Pin the transport before reading the body, including for long-lived SSE.
-	direct := r.gateway != nil && r.gateway.direct.Load()
+	base, hist := r.snapshot()
+	plain, e := io.ReadAll(http.MaxBytesReader(w, req.Body, bodyLimit))
+	if e != nil {
+		fail(w, 413, "LOCAL_BODY_LIMIT")
+		return
+	}
+	directRequested := r.gateway != nil && r.gateway.direct.Load()
+	suffix := strings.TrimPrefix(req.URL.RequestURI(), "/v1/compress")
+	var sc, payloadID string
+	var old, prev history
+	var off int
+	var packed []byte
+	prepare := func() {
+		sc = scope(req.Header, req.Method, req.URL.RequestURI())
+		old, prev = hist.get(sc, "up"), hist.get(sc, "down")
+		off = prefix(plain, old.data)
+		if off < minPrefix {
+			off = 0
+		}
+		if len(plain) > 0 {
+			payloadID = digest(plain)
+		}
+		if off < len(plain) {
+			packed = r.encoder.EncodeAll(plain[off:], nil)
+		}
+	}
+	if !directRequested {
+		prepare()
+	}
+	// Verify after the potentially long local body read and, for clear relay
+	// traffic, after compression. No model bytes are included in this lookup.
+	authority := r.enrollment()
+	c, policy, problem := authority.forDispatch(req.Context(), base)
+	if problem != "" {
+		r.noteInner(c, "failed")
+		fail(w, 428, strings.ToUpper(problem))
+		return
+	}
+	direct := directRequested && !isEnrollment(c.Key) && policy != "standard" && policy != "forward-secret"
+	if directRequested && !direct {
+		prepare()
+	}
 	id := r.stats.begin(direct)
 	outcome := "error"
 	reason := "request_failed"
@@ -319,14 +367,19 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		}
 		r.stats.end(id, outcome, reason)
 	}()
-	plain, e := io.ReadAll(http.MaxBytesReader(w, req.Body, bodyLimit))
-	if e != nil {
-		fail(w, 413, "LOCAL_BODY_LIMIT")
-		return
-	}
-	suffix := strings.TrimPrefix(req.URL.RequestURI(), "/v1/compress")
 	r.stats.raw(int64(len(plain)))
 	if direct {
+		if policy == "off" && !authority.stillOff(base) {
+			reason = "pair_policy_changed"
+			r.noteInner(c, "failed")
+			fail(w, 428, "PAIR_POLICY_CHANGED")
+			return
+		}
+		label := "legacy"
+		if policy == "off" {
+			label = "off"
+		}
+		r.noteInner(c, label)
 		outcome, reason = r.forwardPlain(w, req, strings.TrimSuffix(c.Remote, "/compress")+suffix, plain, id)
 		return
 	}
@@ -336,22 +389,7 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	target := c.Remote + suffix
-	sc := scope(req.Header, req.Method, req.URL.RequestURI())
-	old := hist.get(sc, "up")
-	prev := hist.get(sc, "down")
-	off := prefix(plain, old.data)
-	if off < minPrefix {
-		off = 0
-	}
-	payloadID := ""
-	if len(plain) > 0 {
-		payloadID = digest(plain)
-	}
-	send := func(n int) (*http.Response, error) {
-		var packed []byte
-		if n < len(plain) {
-			packed = r.encoder.EncodeAll(plain[n:], nil)
-		}
+	send := func(n int, packed []byte) (*http.Response, error) {
 		up, e := http.NewRequestWithContext(req.Context(), req.Method, target, bytes.NewReader(packed))
 		if e != nil {
 			return nil, e
@@ -374,10 +412,19 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		if prev.id != "" {
 			up.Header.Set("X-Relay-Dict", prev.id)
 		}
+		if policy == "off" && !authority.stillOff(base) {
+			return nil, errPolicyChanged
+		}
 		r.stats.bytes(true, len(packed))
-		return r.client.Do(up)
+		return r.pairDo(up, c)
 	}
-	res, e := send(off)
+	res, e := send(off, packed)
+	if errors.Is(e, errPolicyChanged) {
+		reason = "pair_policy_changed"
+		r.noteInner(c, "failed")
+		fail(w, 428, "PAIR_POLICY_CHANGED")
+		return
+	}
 	if e != nil {
 		reason = "peer_unreachable"
 		r.recordRemote(c.Revision, "offline")
@@ -387,8 +434,25 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	// Only the documented, pre-model base-cache miss can replay a POST.
 	if off > 0 && res.StatusCode == 409 && one(res.Header, "X-Relay-Codec") == codec && one(res.Header, "X-Relay-Hit") == "0" {
 		res.Body.Close()
+		full := r.encoder.EncodeAll(plain, nil)
+		again, tier, blocked := authority.forDispatch(req.Context(), base)
+		if blocked != "" || tier != policy || again.Key != c.Key {
+			reason = "pair_policy_changed"
+			if blocked != "" {
+				reason = blocked
+			}
+			r.noteInner(c, "failed")
+			fail(w, 428, strings.ToUpper(reason))
+			return
+		}
 		r.stats.retry(id)
-		res, e = send(0)
+		res, e = send(0, full)
+		if errors.Is(e, errPolicyChanged) {
+			reason = "pair_policy_changed"
+			r.noteInner(c, "failed")
+			fail(w, 428, "PAIR_POLICY_CHANGED")
+			return
+		}
 		if e != nil {
 			reason = "peer_unreachable"
 			r.recordRemote(c.Revision, "offline")

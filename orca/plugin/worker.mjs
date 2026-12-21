@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url'
 
 import {currentTarget,userGateway} from './native.mjs'
 
-export const VERSION='0.2.0'
+export const VERSION='0.2.2'
 const here=path.dirname(fileURLToPath(import.meta.url))
 const profile='codex-relay.config.toml'
 const of=(code)=>Object.assign(new Error(code),{code})
@@ -96,6 +96,8 @@ export function bridge(orca,io){
    }
    return result()
   }
+  if(op==='authorizeLegacy'){await control('authorize_legacy',{instance:arg.instance});return result()}
+  if(op==='enableEncryption'){await control('enable_encryption',{instance:arg.instance});return result()}
   if(op==='save'){
    if(!/^[A-Za-z0-9_-]{32,128}$/.test(arg.key||''))throw of('invalid_pair_key')
    const remote=endpoint(arg.remote)
@@ -156,5 +158,5 @@ export default function activate(orca){
    const h=s||process.env.CODEX_HOME||path.join(os.homedir(),'.codex')
    if(!target.validPath(h))throw of('invalid_local_codex_home');return path.normalize(h)
  },async removeBinary(){const exe=await binary(false);if(exe)for(let n=0;;n++){try{await fs.unlink(exe);break}catch(e){if(n===25||!['EBUSY','EPERM'].includes(e.code))throw e;await new Promise(r=>setTimeout(r,100))}}}})
- for(const op of ['status','install','save','openCodex','start','stop','enable','disable','probe','remove'])orca.panels.handle(op,async(input)=>{try{return {ok:true,...await call(op,input||{})}}catch(e){return {ok:false,code:/^[a-z_]{1,60}$/.test(e.code)?e.code:'operation_failed'}}})
+ for(const op of ['status','install','save','enableEncryption','authorizeLegacy','openCodex','start','stop','enable','disable','probe','remove'])orca.panels.handle(op,async(input)=>{try{return {ok:true,...await call(op,input||{})}}catch(e){return {ok:false,code:/^[a-z_]{1,60}$/.test(e.code)?e.code:'operation_failed'}}})
 }

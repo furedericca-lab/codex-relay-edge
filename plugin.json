@@ -3,7 +3,7 @@
   "name": "relay-edge",
   "displayName": "Codex Relay Edge",
   "publisher": "decision-service",
-  "version": "0.2.0",
+  "version": "0.2.2",
   "description": "Host-scoped zstd-r1 relay for /v1/compress and its descendants; model authorization stays with the gateway.",
   "license": "Apache-2.0",
   "engines": {
@@ -28,6 +28,15 @@
         "/v1/compress",
         "/v1/compress/*"
       ]
+    },
+    "management": {
+      "id": "decision-service.relay-edge.management",
+      "version": 2,
+      "stages": [
+        "management"
+      ],
+      "inputFormats": [],
+      "outputFormats": []
     }
   },
   "configurationSchema": {
@@ -38,6 +47,51 @@
         "minLength": 32,
         "maxLength": 128,
         "pattern": "^[A-Za-z0-9_-]+$"
+      },
+      "inner-policy": {
+        "type": "string",
+        "enum": [
+          "關閉",
+          "標準",
+          "前向保密"
+        ],
+        "default": "關閉",
+        "title": "內層加密",
+        "description": "預設關閉，只停用內層加密。標準：ChaCha20-Poly1305。前向保密：Noise NNpsk0。"
+      },
+      "inner-key": {
+        "type": "string",
+        "pattern": "^cre2\\.[A-Za-z0-9_-]{86}$",
+        "title": "Separate inner pairing key"
+      },
+      "inner-state-dir": {
+        "type": "string",
+        "title": "Private medium-key and replay-state directory",
+        "description": "Optional absolute directory on a durable, local filesystem. Defaults to XDG_STATE_HOME or ~/.local/state/codex-relay-edge. Do not share one pairing across independent RS replicas."
+      },
+      "inner-public-endpoint": {
+        "type": "string",
+        "title": "Public relay endpoint",
+        "description": "Canonical data-plane HTTPS base ending in /v1/compress, without trailing slash. Direct enrollment discovery binds to this address."
+      },
+      "pair-origin-listen": {
+        "type": "string",
+        "title": "Direct pairing HTTPS listener",
+        "description": "Optional independent origin socket, e.g. 0.0.0.0:9443. Never put this listener behind the data-plane CDN."
+      },
+      "pair-origin-cert": {
+        "type": "string",
+        "title": "Dedicated pairing TLS certificate chain (PEM path)"
+      },
+      "pair-origin-key": {
+        "type": "string",
+        "title": "Dedicated pairing TLS private key (owner-only PEM path)"
+      },
+      "pair-origin-trusted-bearer": {
+        "type": "boolean",
+        "default": false,
+        "title": "The existing admission bearer has not been exposed to an untrusted TLS terminator",
+        "description": "One-time operator security prerequisite, not a second encryption switch. Rotate previously exposed credentials before enabling new enrollment."
       }
     },
     "required": [
@@ -46,6 +100,10 @@
     "additionalProperties": false
   },
   "secretFields": [
+    "inner-key",
     "relay-key"
-  ]
+  ],
+  "resources": {
+    "ui/transport.html": "text/html"
+  }
 }

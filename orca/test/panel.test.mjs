@@ -53,3 +53,14 @@ test('polling preserves the edited endpoint and last settled savings during a st
  state.savings=0;await poll();assert.equal(elements.saving.textContent,'0.0%')
  delete state.savings;await poll();assert.equal(elements.saving.textContent,'—')
 })
+
+test('verified protected tier shows one enable action; no credentials or endpoint are submitted',async()=>{
+ const elements={},requests=[]
+ const document={getElementById:id=>elements[id]??={dataset:{},replaceChildren(){}},createElement:()=>({})}
+ const state={status:'running',hasKey:true,instance:'active',endpoint:'https://fixture.invalid/v1/compress',mode:'compressed',pairPolicy:'standard',pairNeedsEnable:true}
+ const host={async call(_,{name,input}){requests.push([name,structuredClone(input)]);if(name==='enableEncryption')state.pairNeedsEnable=false;return {output:{ok:true,state}}}}
+ runInNewContext(panel,{document,window:{orca:{host}},setInterval(){},setTimeout,clearTimeout});await setImmediate()
+ assert.equal(elements.enableEncryption.hidden,false);await elements.enableEncryption.onclick()
+ assert.deepEqual(requests.at(-1),['enableEncryption',{instance:'active'}]);assert.equal(elements.enableEncryption.hidden,true)
+ assert.equal(elements.url.value,state.endpoint);assert.equal(elements.key.value,'')
+})

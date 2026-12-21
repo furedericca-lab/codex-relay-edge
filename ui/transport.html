@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Inner transport</title>
+<style>body{font:15px system-ui,sans-serif;line-height:1.6;color-scheme:light dark;margin:1.4rem}main{max-width:40rem}h1{font-size:1.45rem}dt{font-weight:600}dd{margin:0 0 .7rem}:focus-visible{outline:solid 2px}button,input{font:inherit}input{width:min(38rem,96%)}button{margin:.4rem .3rem .4rem 0}</style>
+<main><h1>Inner transport</h1><dl><dt>Configured by RS</dt><dd id="configured">Checking…</dd><dt>Last authenticated relay request</dt><dd id="observed">No traffic observed</dd><dt>Authenticated requests since plugin start</dt><dd id="count">0</dd></dl><button id="refresh">Refresh</button>
+<p>Configure one direct enrollment origin and the policy in RS. Each Orca client reads the verified policy. In a protected mode select <strong>Enable encrypted connection</strong> once on each device. No credentials are displayed here.</p></main>
+<script>
+const field=id=>document.getElementById(id);let pending=false;
+const read=()=>window.codexProxyPlugin.request({method:"GET",path:"transport"});
+function draw(x){field("configured").textContent=x.configured;field("observed").textContent=x.observed;field("count").textContent=x.authenticated_requests;}
+async function refresh(){if(pending)return;try{pending=true;const r=await read();if(r.status!==200)throw Error();draw(JSON.parse(new TextDecoder().decode(r.body)))}catch{field("observed").textContent="Status unavailable"}finally{pending=false}}
+field("refresh").onclick=refresh;refresh();setInterval(refresh,5000);
+</script></html>
