@@ -30,11 +30,11 @@ Requirements: Codex Proxy RS **v3.68.0-rc.1+**, Linux x64 and **glibc 2.34+**.
 
 ## 2. Install the Orca plugin on your computer
 
-Run Orca Desktop **v1.4.291+** and a Codex CLI with named profiles in the same environment. For WSL, run Linux Orca and Codex in the same distribution.
+Run Orca Desktop **v1.4.291+** and a Codex CLI with named profiles in the same environment. For WSL, run Linux Orca and Codex in the same distribution. The panel uses Traditional Chinese; this guide gives the controls in English.
 
 1. Extract the [Orca ZIP](#packages) for your platform to a permanent location. In **Settings → Plugins → Development folders…**, add the folder containing `orca-plugin.json`, review the permissions and enable the plugin.
-2. In the right sidebar, open **Codex Relay Edge → 連線設定**. Enter the RS endpoint and the **pairing key** from Step 1. If you use a custom `CODEX_HOME` or model key variable, set it under **Codex 選用設定檔** first. Press **儲存並啟動** (save and start). Keep the **model API key** in Codex, not in this form.
-3. Run `codex --profile codex-relay` with the model key in `OPENAI_API_KEY` or your selected variable. Send a short message and check for **完成** in **最近活動**. **測試對端** only verifies pairing.
+2. In the right sidebar, open **Codex Relay Edge → Connection Settings**. Enter the RS endpoint and the **pairing key** from Step 1. If you use a custom `CODEX_HOME` or model key variable, set it under **Codex Profile** first. Press **Save and Start**. Keep the **model API key** in Codex, not in this form.
+3. Run `codex --profile codex-relay` with the model key in `OPENAI_API_KEY` or your selected variable. Send a short message and check for **Completed** in **Recent Activity**. **Test Endpoint** only verifies pairing.
 
 ## 3. Use the gateway by default (optional)
 
@@ -42,7 +42,7 @@ Run Orca Desktop **v1.4.291+** and a Codex CLI with named profiles in the same e
 
 **Normal Orca / Codex launch:** Follow the steps below. Neither installation nor the compression switch edits your default provider.
 
-1. Verify a completed request in Step 2. [Set up automatic startup on Linux / WSL or Windows](orca/README.md#1-start-the-installed-gateway-with-your-user-session), or press **啟動程序** before using Codex after login.
+1. Verify a completed request in Step 2. [Set up automatic startup on Linux / WSL or Windows](orca/README.md#1-start-the-installed-gateway-with-your-user-session), or press **Start Process** before using Codex after login.
 2. Back up `~/.codex/config.toml` (or `$CODEX_HOME/config.toml`). Find the top-level `model_provider`. For example, if it is `"OpenAI"`, edit the existing `[model_providers.OpenAI]` table. Only proceed if it uses the same RS host and Responses API. Update or add these fields without duplicating keys or changing authentication:
 
    ```toml
@@ -51,26 +51,26 @@ Run Orca Desktop **v1.4.291+** and a Codex CLI with named profiles in the same e
    ```
 
    This is the **Codex local URL**, not the panel’s **RS endpoint**. If there is no matching provider, use the dedicated profile.
-3. Launch normally. For older conversations, wait for the reply to finish and reopen once or use `codex resume`. Send a message in each mode in the same conversation. Verify that **壓縮** and **普通** each increment under **運行負載**.
+3. Launch normally. For older conversations, wait for the reply to finish and reopen once or use `codex resume`. Send a message in each mode in the same conversation. Under **Request Statistics**, check that the **Compressed** and **Uncompressed** counts each increase by one.
 
-**Undo:** Restore the original provider settings and reopen conversations before stopping the gateway. To disable compression only, use **壓縮關閉**. Stopping the gateway disconnects clients still using the local URL.
+**Undo:** Restore the original provider settings and reopen conversations before stopping the gateway. To disable compression only, use **Disable Compression**. Stopping the gateway disconnects clients still using the local URL.
 
 ### Switch compression
 
-Read the current mode under **全局壓縮**. The button shows the **next action**. The green **運行中** and red **已停止** badges refer to the local process. Both modes keep the local gateway running at `http://127.0.0.1:8792/v1/compress`.
+Read the current mode under **Global Compression**. The button shows the **next action**. The green **Running** and red **Stopped** badges refer to the local process. Both modes keep the local gateway running at `http://127.0.0.1:8792/v1/compress`.
 
 | Button | What the next request uses |
 | --- | --- |
-| **壓縮開啟** (enable) | Compressed HTTPS to RS `/v1/compress/…`. |
-| **壓縮關閉** (disable) | Ordinary HTTPS to the same RS host at `/v1/…`, without the pairing key. |
+| **Enable Compression** | Compressed HTTPS to RS `/v1/compress/…`. |
+| **Disable Compression** | Ordinary HTTPS to the same RS host at `/v1/…`, without the pairing key. |
 
 The switch affects **every conversation already using this gateway**. It does not interrupt a reply in progress. Installing the plugin alone does not change your default provider. To use your usual Codex launch, [configure startup and the default provider](orca/README.md#default-routing-and-startup). Resume previously direct conversations once after that change.
 
-The gateway remembers the last mode. After a reboot, press **啟動程序** unless you configured automatic startup. Use **壓縮關閉** to turn off compression; pressing **停止程序** twice stops the gateway and interrupts connected clients.
+The gateway remembers the last mode. After a reboot, press **Start Process** unless you configured automatic startup. Use **Disable Compression** to turn off compression; pressing **Stop Process** twice stops the gateway and interrupts connected clients.
 
 ### Change the RS endpoint or pairing key
 
-While running, open **連線設定**, edit **RS 對端網址** (leave unchanged for key rotation), re-enter **配對金鑰** and press **應用並儲存**. Use only a trusted HTTPS host: future requests in both modes send model credentials and conversation content there. Failed verification keeps the old connection. Successful changes apply to the next request and survive restart. The panel never displays the saved key.
+While the gateway is running, open **Connection Settings**. Update the **RS Endpoint** or leave it unchanged if you only want to rotate the key. Enter the **Pairing Key** again and press **Apply and Save**. Use only a trusted HTTPS host: future requests in both modes send model credentials and conversation content there. Failed verification keeps the old connection. Successful changes apply to the next request and survive restart. The panel never displays the saved key.
 
 | Environment | Private plaintext file |
 | --- | --- |
