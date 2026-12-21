@@ -1,0 +1,66 @@
+# Codex Relay Edge
+
+[English](README.md) · **繁體中文**
+
+壓縮你的電腦與 Codex Proxy RS 伺服器之間的 Codex 流量。**伺服器裝 RS 插件，電腦裝 Orca 插件。** 如果伺服器已經啟用 RS 插件，直接跳到[第 2 步](#2-在電腦安裝-orca-插件)。不必自行構建，也不需要另外部署 Decision Service。
+
+## 下載
+
+到 [Release 0.2](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/0.2) 下載對應的安裝包。RS 插件版本是 **0.2.0**，Orca 插件版本是 **0.1.0**。
+
+| 安裝位置 | 平台 | 安裝包 | 校驗檔 |
+| --- | --- | --- | --- |
+| RS 伺服器 | Linux x64 | [下載 TAR.GZ](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz.sha256) |
+| Orca 桌面端 | Windows x64 | [下載 ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-orca-0.1.0-windows-x64.zip) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-orca-0.1.0-windows-x64.zip.sha256) |
+| Orca 桌面端 | Linux x64 | [下載 ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-orca-0.1.0-linux-x64.zip) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-orca-0.1.0-linux-x64.zip.sha256) |
+| Orca 桌面端 | Linux ARM64 | [下載 ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-orca-0.1.0-linux-arm64.zip) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-orca-0.1.0-linux-arm64.zip.sha256) |
+
+請下載 **Assets** 裡上面列出的安裝包。GitHub 自動附上的 **Source code** 壓縮檔不含可安裝的插件。
+
+- **Linux**：把安裝包和校驗檔放在同一資料夾。RS 用 `sha256sum -c codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz.sha256` 驗證；Orca 請換成對應 ZIP 的 `.sha256` 檔名。
+- **Windows**：在 PowerShell 執行 `Get-FileHash .\codex-relay-edge-orca-0.1.0-windows-x64.zip -Algorithm SHA256`，把輸出的雜湊和對應校驗檔比對。
+
+## 1. 在伺服器安裝 RS 插件
+
+需要 Linux x64、**glibc 2.34 以上**，以及 Codex Proxy RS **v3.68.0-rc.1 或之後相容的穩定版**。升級 RS 前先驗證相容性；如果出現相容性警告，不要強制安裝。
+
+1. 在 RS 網頁管理介面開啟 **Plugins（插件）**，選本機上傳。
+2. 上傳整個 **`.tar.gz`**，不用解壓。確認預覽名稱是 **Codex Relay Edge**。
+3. 將 **`relay-key`** 設成 32–128 字元的隨機金鑰，可用英文字母、數字、連字號和底線。儲存並啟用。若是升級，請在**原有插件實例**切換版本，保留金鑰和設定。
+4. 第 2 步會用到同一把配對金鑰。對端網址是 `https://YOUR-RS-HOST/v1/compress`。既有的 RS 模型金鑰與一般模型路由維持不變。
+
+## 2. 在電腦安裝 Orca 插件
+
+需要 **Orca Desktop v1.4.291 以上**，以及支援獨立命名設定檔的原生 Codex CLI。Linux 請先登入桌面並解鎖系統鑰匙圈。此版不支援 macOS、WSL 或遠端 SSH 工作區。
+
+1. 解壓符合平台的 ZIP，把 **`codex-relay-edge`** 資料夾放在固定位置。到 Orca 的 **Settings → Plugins → Development folders…**，加入含有 `orca-plugin.json` 的這個資料夾，再啟用插件。
+2. 在右側欄開啟 **Codex Relay Edge**，輸入 RS 的 HTTPS 對端網址及同一把**配對金鑰**。如果你用的是自訂模型金鑰環境變數或自訂 `CODEX_HOME`，首次安裝前先展開 **Codex 選用設定檔**，填入變數名稱或設定目錄的絕對路徑。
+3. **模型 API 金鑰**留在啟動 Codex 的環境中（預設是 `OPENAI_API_KEY`），不要貼到面板。按 **安裝並連線**，再按 **測試對端**。
+4. 在原生本機工作區按 **用中繼開 Codex**，或在本機終端執行：
+
+   ```sh
+   codex --profile codex-relay
+   ```
+
+5. 發一則短訊息，確認文字持續串流，面板的 **最近活動**也出現新請求及完成紀錄。**測試對端**只驗證配對；一般方式啟動的 Codex 仍使用原本設定。
+
+**起停：**在面板按 **停止**關閉中繼，按 **啟動**恢復。電腦重開機後，需要從 Orca 再啟動。此預覽版設計上會在 Orca 退出後繼續運行；請完全退出 Orca，再從外部終端用 `codex --profile codex-relay` 發一個新請求，驗證自己電腦上的行為。若 `8792` 已被佔用，先排除衝突再透過這個設定檔發送請求。
+
+**移除：**在面板按兩次 **停止並移除本機設定**確認，再到 **Settings → Plugins** 移除開發資料夾。要停用伺服器端，則在 RS 管理介面停用插件。
+
+## 從原始碼構建（選用）
+
+**RS：**在 Linux x64 安裝 Rust 1.99.1、C 編譯器、Git、Python 3 和 binutils。打包腳本會執行 Rust 測試並驗證產物的 glibc 相容性。
+
+```sh
+git clone --depth 1 --branch v3.68.0-rc.1 https://github.com/zyycn/codex-proxy-rs /tmp/rs-release
+RS_SRC=/tmp/rs-release ./scripts/package.sh
+```
+
+**Orca：**使用 Go 1.25 以上與 Python 3。目標可選 `windows-x64`、`linux-x64` 或 `linux-arm64`：
+
+```sh
+python3 orca/package.py --target linux-x64
+```
+
+安裝包與校驗檔會寫到 `dist/`。維護者可以在 `main` 手動執行 [Release RS and Orca](https://github.com/furedericca-lab/codex-relay-edge/actions/workflows/release.yml)，填入與 RS 版本相符的 tag（例如 RS `0.2.0` 用 `0.2`）。兩端構建都通過才會發佈預覽版；只想構建、不發佈時，取消勾選 **Publish to GitHub Releases**。
