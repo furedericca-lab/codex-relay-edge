@@ -132,6 +132,68 @@ pub fn remember_high(profile: Option<&Path>) -> Result<(), &'static str> {
     }
     Ok(())
 }
+// The stock RS form has no callback to generate a secret while saving a tier. When
+// High is selected there, create the initial identity in the owner-private state directory.
+// Explicit existing credentials still win; an identity known to have existed is never reset.
+pub fn high_from_state(profile: Option<&Path>) -> Result<Zeroizing<[u8; 64]>, &'static str> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    const ERR: &str = "restore the private Forward Secrecy identity";
+    let marker = seen_location(profile).map_err(|_| ERR)?;
+    let dir = marker.parent().ok_or(ERR)?;
+    let path = marker.with_extension("high-key");
+    let lock_path = marker.with_extension("high-lock");
+    let lock = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .mode(0o600)
+        .custom_flags(0o400000)
+        .open(&lock_path)
+        .map_err(|_| ERR)?;
+    if !owned(&lock_path, true) {
+        return Err(ERR);
+    }
+    lock.lock().map_err(|_| ERR)?;
+    match fs::symlink_metadata(&path) {
+        Ok(m) => {
+            if !owned(&path, true) || m.len() > 128 {
+                return Err(ERR);
+            }
+            let encoded = Zeroizing::new(fs::read_to_string(&path).map_err(|_| ERR)?);
+            let key = inner::key(encoded.trim_end()).ok_or(ERR)?;
+            remember_high(profile).map_err(|_| ERR)?;
+            return Ok(key);
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        _ => return Err(ERR),
+    }
+    if high_seen(profile).map_err(|_| ERR)? {
+        return Err(ERR);
+    }
+    let encoded = Zeroizing::new(inner::gen_key());
+    let temp = marker.with_extension(format!("new-high-key-{}", std::process::id()));
+    let mut f = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&temp)
+        .map_err(|_| ERR)?;
+    let written = (|| {
+        f.write_all(encoded.as_bytes())?;
+        f.sync_all()?;
+        fs::rename(&temp, &path)?;
+        fs::File::open(dir)?.sync_all()
+    })();
+    if written.is_err() {
+        let _ = fs::remove_file(&temp);
+        return Err(ERR);
+    }
+    remember_high(profile).map_err(|_| ERR)?;
+    inner::key(&encoded).ok_or(ERR)
+}
+
 fn owned(path: &Path, file: bool) -> bool {
     fs::symlink_metadata(path).is_ok_and(|m| {
         (if file {
@@ -142,10 +204,10 @@ fn owned(path: &Path, file: bool) -> bool {
             && Some(m.uid()) == crate::replay::effective_uid()
     })
 }
-// A complete, operator-provisioned profile is authoritative only when there are no
-// explicit RS origin settings. Never splice identities or trust assertions from two sources.
+// The origin endpoint, listener and certificate paths come wholly from one administrator-provisioned source.
+// The independent admin confirmation may be set explicitly in the RS form, including denial.
 pub fn with_profile(cfg: &Value, path: Option<&Path>) -> Result<Value, &'static str> {
-    if PROVISION.iter().any(|k| cfg.get(k).is_some()) {
+    if PROVISION[..4].iter().any(|k| cfg.get(k).is_some()) {
         return Ok(cfg.clone());
     }
     let Some(path) = path else {
@@ -168,7 +230,9 @@ pub fn with_profile(cfg: &Value, path: Option<&Path>) -> Result<Value, &'static 
         .ok_or("incomplete private pairing profile")?;
     let mut out = cfg.clone();
     for (k, v) in fields {
-        out[k] = v.clone();
+        if k != PROVISION[4] || cfg.get(k).is_none() {
+            out[k] = v.clone();
+        }
     }
     Ok(out)
 }
@@ -486,7 +550,9 @@ mod tests {
             &with_profile(&json!({}), Some(&path)).unwrap()
         ));
         let deny = json!({"pair-origin-trusted-bearer":false});
-        assert_eq!(with_profile(&deny, Some(&path)).unwrap(), deny);
+        let denied = with_profile(&deny, Some(&path)).unwrap();
+        assert_eq!(denied[PROVISION[4]], false);
+        assert!(!origin_configured(&denied));
         let incomplete = json!({"pair-origin-key":"/explicit"});
         assert_eq!(with_profile(&incomplete, Some(&path)).unwrap(), incomplete);
         fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
@@ -504,19 +570,31 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
     #[test]
-    fn normal_schema_has_no_nullable_enum_and_keeps_legacy_secrets_valid() {
+    fn stock_high_generates_once_and_rejects_deleted_keys() {
+        let (dir, profile) = fixture();
+        let first = high_from_state(Some(&profile)).unwrap();
+        assert_eq!(&*first, &*high_from_state(Some(&profile)).unwrap());
+        let p = profile.with_extension("high-key");
+        assert_eq!(fs::metadata(&p).unwrap().mode() & 0o777, 0o600);
+        fs::remove_file(p).unwrap();
+        assert!(high_from_state(Some(&profile)).is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn stock_schema_has_tier_dropdown_and_boolean_confirmation() {
         let manifest: Value = serde_json::from_str(include_str!("../plugin.json")).unwrap();
         let schema = &manifest["configurationSchema"];
-        assert_eq!(schema["properties"].as_object().unwrap().len(), 2);
+        assert_eq!(schema["properties"].as_object().unwrap().len(), 4);
+        assert_eq!(
+            schema["properties"]["pair-origin-trusted-bearer"]["type"],
+            "boolean"
+        );
         assert_eq!(schema["required"], json!(["relay-key"]));
         assert_eq!(
-            schema["patternProperties"]["^inner-policy$"]["enum"],
+            schema["properties"]["inner-policy"]["enum"],
             json!(["關閉", "標準", "前向保密"])
         );
-        assert_eq!(
-            schema["patternProperties"]["^inner-policy$"]["default"],
-            "關閉"
-        );
+        assert_eq!(schema["properties"]["inner-policy"]["default"], "關閉");
         assert_eq!(schema["additionalProperties"], false);
     }
 }

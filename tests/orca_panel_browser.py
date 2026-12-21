@@ -21,7 +21,7 @@ def run(archive, evidence):
           const original="https://sample.invalid/v1/compress"; let requested=false;
           window.orca = {host:{async call(_, {name,input}) {
             const state={status:'running',hasKey:true,instance:'active',endpoint:original,mode:'compressed',
-             remote:'reachable',version:'0.2.3',supervised:true,streaming:0,waiting:0,total:0,direct:0,
+             remote:'reachable',version:'0.2.4',supervised:true,streaming:0,waiting:0,total:0,direct:0,
              retry:0,events:[],pairPolicy:'unverified'};
             if(name==='enableEncryption') {
               if(JSON.stringify(input)!=='{"instance":"active"}') throw Error("unexpected input");

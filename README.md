@@ -2,22 +2,22 @@
 
 **English** · [Traditional Chinese](README.zh.md)
 
-**RS 0.2.3 · Orca 0.2.3**
+**RS 0.2.4 · Orca 0.2.4**
 
 Codex Relay Edge compresses Codex requests and streamed responses between your computer and Codex Proxy RS. Switch compression on or off in Orca without interrupting a reply. If the RS plugin is already enabled, [start with the client](#2-install-the-orca-plugin-on-your-computer).
 
 ## Packages
 
-**Download [RS and Orca 0.2.3](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.3).** Use 0.2.3 on both ends for inner encryption. The Orca ZIP includes the desktop panel and the [headless CLI](#wsl-and-headless-terminals). In WSL, use the Linux ZIP for your distribution's architecture.
+**Download [RS and Orca 0.2.4](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.4).** Use 0.2.4 on both ends for inner encryption. The Orca ZIP includes the desktop panel and the [headless CLI](#wsl-and-headless-terminals). In WSL, use the Linux ZIP for your distribution's architecture.
 
 | Install on | Platform | Package |
 | --- | --- | --- |
-| RS server | Linux x64 | [codex-relay-edge-0.2.3-x86_64-unknown-linux-gnu.tar.gz](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.3/codex-relay-edge-0.2.3-x86_64-unknown-linux-gnu.tar.gz) |
-| Orca / CLI | Windows x64 | [codex-relay-edge-orca-0.2.3-windows-x64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.3/codex-relay-edge-orca-0.2.3-windows-x64.zip) |
-| Orca / CLI | Linux x64 | [codex-relay-edge-orca-0.2.3-linux-x64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.3/codex-relay-edge-orca-0.2.3-linux-x64.zip) |
-| Orca / CLI | Linux ARM64 | [codex-relay-edge-orca-0.2.3-linux-arm64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.3/codex-relay-edge-orca-0.2.3-linux-arm64.zip) |
+| RS server | Linux x64 | [codex-relay-edge-0.2.4-x86_64-unknown-linux-gnu.tar.gz](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.4/codex-relay-edge-0.2.4-x86_64-unknown-linux-gnu.tar.gz) |
+| Orca / CLI | Windows x64 | [codex-relay-edge-orca-0.2.4-windows-x64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.4/codex-relay-edge-orca-0.2.4-windows-x64.zip) |
+| Orca / CLI | Linux x64 | [codex-relay-edge-orca-0.2.4-linux-x64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.4/codex-relay-edge-orca-0.2.4-linux-x64.zip) |
+| Orca / CLI | Linux ARM64 | [codex-relay-edge-orca-0.2.4-linux-arm64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.4/codex-relay-edge-orca-0.2.4-linux-arm64.zip) |
 
-Download the matching `.sha256` from the same release. For the published Linux x64 client, run `sha256sum -c codex-relay-edge-orca-0.2.3-linux-x64.zip.sha256`. On Windows, run `Get-FileHash .\codex-relay-edge-orca-0.2.3-windows-x64.zip -Algorithm SHA256` and compare the digest. For a source build, use its generated checksum.
+Download the matching `.sha256` from the same release. For the published Linux x64 client, run `sha256sum -c codex-relay-edge-orca-0.2.4-linux-x64.zip.sha256`. On Windows, run `Get-FileHash .\codex-relay-edge-orca-0.2.4-windows-x64.zip -Algorithm SHA256` and compare the digest. For a source build, use its generated checksum.
 
 ## 1. Install the RS plugin on your server
 
@@ -36,7 +36,7 @@ Requirements: Codex Proxy RS **v3.68.0-rc.1+**, Linux x64 and **glibc 2.34+**.
 
 If your RS already has a verified setup for encrypted pairing:
 
-1. In **Plugins → Codex Relay Edge → Relay protection**, choose **Standard** or **Forward Secrecy**.
+1. In **Plugins → Codex Relay Edge → Settings**, choose **Standard** or **Forward Secrecy**.
 2. In Orca, keep the saved RS URL and relay key. Under **Connection Settings**, select **Verify and enable encrypted connection** once on each computer.
 3. Check the inner-encryption status before sending a request. If pairing cannot be verified, keep encryption **Off** for ordinary compressed HTTPS, or ask your server administrator to check the setup.
 
@@ -118,7 +118,7 @@ This foreground command does not enroll or track the trusted encryption policy; 
 python3 orca/package.py --target linux-x64
 ```
 
-For Linux x64, extract `dist/codex-relay-edge-orca-0.2.3-linux-x64.zip` for [Step 2](#2-install-the-orca-plugin-on-your-computer).
+For Linux x64, extract `dist/codex-relay-edge-orca-0.2.4-linux-x64.zip` for [Step 2](#2-install-the-orca-plugin-on-your-computer).
 
 **RS:** On Linux x64, install Rust 1.99.1, a C compiler, Git, Python 3 and binutils. The packaging script runs the Rust tests and verifies the archive.
 
@@ -127,7 +127,7 @@ git clone --depth 1 --branch v3.68.0-rc.1 https://github.com/zyycn/codex-proxy-r
 RS_SRC=/tmp/rs-release ./scripts/package.sh
 ```
 
-Packages and checksums are written to `dist/`. To publish, maintainers can run [Release RS and Orca](https://github.com/furedericca-lab/codex-relay-edge/actions/workflows/release.yml) manually on `main`, using a numeric tag for the RS version (`0.2.3` for RS `0.2.3`) or an `orca-` tag for the Orca version (for example, `orca-0.2.3`). Both builds must pass before publication. Releases are stable by default; select **Pre-release** only when needed. Uncheck **Publish to GitHub Releases** for a build-only run.
+Packages and checksums are written to `dist/`. To publish, maintainers can run [Release RS and Orca](https://github.com/furedericca-lab/codex-relay-edge/actions/workflows/release.yml) manually on `main`, using a numeric tag for the RS version (`0.2.4` for RS `0.2.4`) or an `orca-` tag for the Orca version (for example, `orca-0.2.4`). Both builds must pass before publication. Releases are stable by default; select **Pre-release** only when needed. Uncheck **Publish to GitHub Releases** for a build-only run.
 
 ## Relay behavior
 

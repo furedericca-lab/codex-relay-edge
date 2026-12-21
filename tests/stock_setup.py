@@ -33,7 +33,9 @@ class SetupProbe:
   else:
    self.call('/api/admin/plugins/artifacts/upload?sha256='+self.sha,candidate,True)
    self.call('/api/admin/plugins/instances/switch-version',{'id':self.instance,'target':{'artifactSha256':self.sha,'expectedRevision':row['revision']}})
-  r=self.row();assert r['artifactSha256']==self.sha and r['running'] and r['configuration']==row['configuration'] and r['secretFields']==['relay-key']
+  r=self.row(); before=dict(row['configuration']);after=dict(r['configuration'])
+  if 'inner-policy' not in before: assert after.pop('inner-policy','關閉')=='關閉'
+  assert r['artifactSha256']==self.sha and r['running'] and after==before and r['secretFields']==['relay-key'],(r['running'],before,after,r['secretFields'])
   code,j=self.raw();assert code==200 and j['mode']=='off' and not j['originReady'],(code,str(j)[:160])
   assert self.raw(authenticated=False)[0] in (401,403)
   assert self.raw({'mode':'standard','revision':j['revision']})[0]==409
@@ -80,23 +82,13 @@ class SetupProbe:
    url=self.origin+'/plugins/'+quote(self.instance,safe='')+'/inner-transport'
    p.goto(url,wait_until='networkidle',timeout=20000)
    frame=p.frame_locator('iframe').first
-   group=frame.locator('fieldset');group.wait_for(timeout=10000)
-   group.locator('input:checked').wait_for(timeout=8000)
-   assert group.locator('input[type=radio]').count()==3
-   assert group.locator('input:checked').input_value()=='off'
-   assert frame.get_by_text('未填寫').count()==0 and not frame.locator('details').get_attribute('open')
-   assert frame.locator('input:not([type=radio])').count()==0
-   group.locator('input[value=standard]').click()
-   assert group.locator('input:checked').input_value()=='off'
    from playwright.sync_api import expect
-   expect(frame.locator('#notice')).to_contain_text('配對',timeout=5000)
-   assert group.locator('label').all_inner_texts()==['關閉','標準','前向保密']
+   expect(frame.locator('#active')).to_have_text('關閉',timeout=10000)
+   assert frame.locator('input,select,textarea').count()==0
    out=os.environ.get('RELAY_UI_EVIDENCE')
    if out:
     ep=Path(out);ep.mkdir(parents=True,exist_ok=True)
-    p.locator('iframe').first.screenshot(path=str(ep/'rs-protection-missing-origin.png'))
-   frame.locator('#setupAction').click();assert frame.locator('details').get_attribute('open') is not None
-   assert frame.locator('input:not([type=radio])').count()==0
+    p.locator('iframe').first.screenshot(path=str(ep/'rs-protection-status.png'))
    # Open the real stock generic Settings dialog as well. It owns the secret field template.
    p.goto(self.origin+'/plugins',wait_until='networkidle')
    p.get_by_role('button',name='Manage Codex Relay Edge').or_(p.get_by_role('button',name='管理 Codex Relay Edge')).first.click(timeout=5000)
@@ -114,10 +106,17 @@ class SetupProbe:
    p.get_by_role('tooltip').get_by_text('留空即可',exact=False).wait_for(timeout=5000)
    help_button.press('Escape')
    assert p.locator('[data-secret-field="relay-key"]').count()==1
-   assert p.locator('[data-schema-control]').count()==0 and p.locator('[data-schema-json-control]').count()==0
+   assert p.locator('[data-schema-json-control]').count()==0
+   assert p.locator('[data-schema-control]').count()==2
+   tier=p.locator('[data-schema-control="inner-policy"]')
+   trust=p.locator('[data-schema-control="pair-origin-trusted-bearer"]')
+   for control,expected in [(tier,['關閉','標準','前向保密']),(trust,['是','否'])]:
+    control.click()
+    for label in expected:
+     expect(p.get_by_text(label,exact=True).last).to_be_visible(timeout=5000)
+    p.keyboard.press('Escape')
    if out:p.get_by_role('dialog').last.screenshot(path=str(ep/'rs-stock-generic-upgrade-credentials.png'))
-   print('SETUP: generic stock settings shows 0 new required inputs; stock renders optional legacy and existing relay secrets; no policy/advanced fields for an old Off upgrade',flush=True)
-   print('SETUP: stock Chromium page: 3 radios, Off selected, no placeholder, 0 free-text crypto inputs, hidden Advanced, blocked origin leaves Off selected',flush=True)
+   print('SETUP: stock original settings drawer has both controls, not JSON, and no new required inputs',flush=True)
    b.close()
  def check_fresh_profile(self,cfg,opts,host,direct,enroll,oldcheck,peer):
   del host
@@ -137,40 +136,22 @@ class SetupProbe:
    r=self.row()
    self.call('/api/admin/plugins/instances/update', {'id':self.instance,'instance':{'name':r['name'],'artifactSha256':r['artifactSha256'],'enabled':True,'configuration':r['configuration'],'bindings':r['bindings'],'secrets':{},'expectedRevision':r['revision']}})
   sc,ready=self.raw();assert sc==200 and not ready['originReady'] and ready['mode']=='off'
-  if os.environ.get('RELAY_STOCK_WEB'):self.browser_toggle()
-  else:self.update('standard')
+  self.update('standard')
   assert self.row()['secretFields']==['relay-key'];material=enroll('POST')['material']
   peer(opts['instance']['secrets']['relay-key']+'~'+material,'standard')
-  self.update('forward-secret')
-  first=enroll('POST')['material'];assert first.startswith('cre2.') and set(self.row()['secretFields'])=={'relay-key','inner-key'}
+  r=self.row();self.call('/api/admin/plugins/instances/update',{'id':self.instance,'instance':{'name':r['name'],'artifactSha256':r['artifactSha256'],'enabled':True,'configuration':{**r['configuration'],'inner-policy':'前向保密'},'bindings':r['bindings'],'secrets':{},'expectedRevision':r['revision']}})
+  first=enroll('POST')['material'];assert first.startswith('cre2.') and set(self.row()['secretFields'])=={'relay-key'}
+  assert path.with_suffix('.high-key').is_file()
   assert first not in json.dumps(self.raw()[1]) and first not in json.dumps(self.row())
   peer(first,'forward-secret')
   enable_again();assert self.raw()[1]['mode']=='forward-secret' and enroll('POST')['material']==first
   peer(first,'forward-secret');self.update('off');oldcheck(True,'off')
   # A previously used identity removed out-of-band must never be silently recreated.
-  r=self.row();self.call('/api/admin/plugins/instances/update',{'id':self.instance,'instance':{'name':r['name'],'artifactSha256':r['artifactSha256'],'enabled':True,'configuration':r['configuration'],'bindings':r['bindings'],'secrets':{'inner-key':None},'expectedRevision':r['revision']}})
+  path.with_suffix('.high-key').unlink()
   sc,info=self.raw();assert sc==200 and info['originReady']
   status,msg=self.raw({'mode':'forward-secret','revision':info['revision']})
   assert status==409 and msg['code']=='restore' and self.raw()[1]['mode']=='off'
   print('SETUP: empty old Off + private trusted profile -> exactly one mode selection; Standard used original credential, High generated once in RS, reused after restart, lost key never regenerated',flush=True)
- def browser_toggle(self):
-  from playwright.sync_api import sync_playwright
-  from urllib.request import HTTPCookieProcessor
-  from urllib.parse import quote
-  with sync_playwright() as pw:
-   b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM','/usr/bin/chromium'),headless=True,args=['--no-sandbox'])
-   ctx=b.new_context(locale='zh-TW');jar=next(c.cookiejar for c in self.sess.handlers if isinstance(c,HTTPCookieProcessor))
-   ctx.add_cookies([{'name':c.name,'value':c.value,'url':self.origin,'httpOnly':True,'sameSite':'Lax'} for c in jar])
-   p=ctx.new_page();p.goto(self.origin+'/plugins/'+quote(self.instance,safe='')+'/inner-transport',wait_until='networkidle')
-   f=p.frame_locator('iframe').first;f.locator('input[value=off]:checked').wait_for(timeout=10000)
-   f.locator('input[value=standard]').click()
-   from playwright.sync_api import expect
-   expect(f.locator('input[value=standard]')).to_be_checked(timeout=12000)
-   expect(f.locator('#configured')).to_have_text('ChaCha20-Poly1305',timeout=10000)
-   out=os.environ.get('RELAY_UI_EVIDENCE')
-   if out:p.locator('iframe').first.screenshot(path=str(Path(out)/'rs-standard-active.png'))
-   print('SETUP: clicking the actual stock-hosted radio applied Standard, active transport confirmed on the refreshed iframe; no other inputs',flush=True)
-   b.close()
  def verify_cycle(self,manual,enroll,oldcheck,peer,original):
   # Earlier stock matrix seeded a pre-existing High credential and returned the policy to Off.
   prev=self.raw()[1]['revision']

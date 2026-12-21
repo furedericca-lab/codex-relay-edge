@@ -83,12 +83,18 @@ async fn start() -> Result<(), Box<dyn std::error::Error>> {
             .unwrap_or("off"),
     )
     .ok_or("invalid inner policy")?;
-    let ik = cfg
+    let mut ik = cfg
         .get("inner-key")
         .and_then(|v| v.as_str())
         .filter(|v| !v.is_empty())
         .map(|v| inner::key(v).ok_or("invalid inner key"))
         .transpose()?;
+    if mode == inner::Mode::Forward && ik.is_none() {
+        if !settings::origin_configured(cfg) {
+            return Err("trusted pairing is not configured".into());
+        }
+        ik = Some(settings::high_from_state(profile.as_deref())?);
+    }
     // Seeing existing material never rotates it. Record its existence while it is available
     // so deleting the secret cannot become an implicit reset through the normal settings page.
     if ik.is_some() {
@@ -134,7 +140,7 @@ async fn start() -> Result<(), Box<dyn std::error::Error>> {
                 {"method":"GET","path":"settings","response_content_types":["application/json"]},
                 {"method":"POST","path":"settings","request_content_types":["application/json"],"response_content_types":["application/json"]}],
       "resources":[{"path":"ui/transport.html"}],
-      "pages":[{"id":"inner-transport","title":"Relay protection","description":"Choose the protection tier and see the active connection","entry":"ui/transport.html","icon":null}]
+      "pages":[{"id":"inner-transport","title":"Relay protection","description":"See the active relay connection","entry":"ui/transport.html","icon":null}]
     }))?;
     let plugin = PluginBuilder::from_json(include_bytes!("../plugin.json"))?
         .management(registration, move |call| {
