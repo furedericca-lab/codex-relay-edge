@@ -1,11 +1,63 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><title>Inner transport</title>
-<style>body{font:15px system-ui,sans-serif;line-height:1.6;color-scheme:light dark;margin:1.4rem}main{max-width:40rem}h1{font-size:1.45rem}dt{font-weight:600}dd{margin:0 0 .7rem}:focus-visible{outline:solid 2px}button,input{font:inherit}input{width:min(38rem,96%)}button{margin:.4rem .3rem .4rem 0}</style>
-<main><h1>Inner transport</h1><dl><dt>Configured by RS</dt><dd id="configured">Checking…</dd><dt>Last authenticated relay request</dt><dd id="observed">No traffic observed</dd><dt>Authenticated requests since plugin start</dt><dd id="count">0</dd></dl><button id="refresh">Refresh</button>
-<p>Configure one direct enrollment origin and the policy in RS. Each Orca client reads the verified policy. In a protected mode select <strong>Enable encrypted connection</strong> once on each device. No credentials are displayed here.</p></main>
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relay protection</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.5 system-ui,sans-serif}body{margin:1rem}main{max-width:42rem}
+fieldset{border:0;margin:0;padding:0}legend{font-weight:650;margin-bottom:.5rem}label{display:inline-flex;gap:.4rem;align-items:center;padding:.45rem .8rem;margin:0 .25rem .25rem 0;border:1px solid GrayText;border-radius:.5rem;cursor:pointer}label:has(:checked){outline:2px solid Highlight;outline-offset:-2px}fieldset:disabled label{cursor:wait}
+summary,button{cursor:pointer}button{font:inherit;padding:.2rem .6rem}dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.3rem .9rem}dd{margin:0;overflow-wrap:anywhere}summary{font-weight:600}details{margin-top:1rem}code{overflow-wrap:anywhere}p{margin:.65rem 0}
+</style>
+<main>
+<fieldset id="tiers" disabled><legend id="heading">Relay protection</legend>
+<label><input type="radio" name="tier" value="off"><span id="off">Off</span></label>
+<label><input type="radio" name="tier" value="standard"><span id="standard">Standard</span></label>
+<label><input type="radio" name="tier" value="forward-secret"><span id="forward">Forward Secrecy</span></label></fieldset>
+<p><span role="status" aria-live="polite" id="notice"></span> <a id="setupAction" href="#advanced" hidden>Show setup</a></p>
+<dl><dt id="activeLabel">Active policy</dt><dd id="configured">…</dd>
+<dt id="lastLabel">Last authenticated request</dt><dd id="observed">…</dd>
+<dt id="countLabel">Authenticated requests</dt><dd id="count">…</dd></dl>
+<button type="button" id="refresh">Refresh</button>
+<details><summary id="advanced">Advanced setup</summary><p id="setup"></p><code id="path"></code><p id="compat"></p></details>
+</main>
 <script>
-const field=id=>document.getElementById(id);let pending=false;
-const read=()=>window.codexProxyPlugin.request({method:"GET",path:"transport"});
-function draw(x){field("configured").textContent=x.configured;field("observed").textContent=x.observed;field("count").textContent=x.authenticated_requests;}
-async function refresh(){if(pending)return;try{pending=true;const r=await read();if(r.status!==200)throw Error();draw(JSON.parse(new TextDecoder().decode(r.body)))}catch{field("observed").textContent="Status unavailable"}finally{pending=false}}
-field("refresh").onclick=refresh;refresh();setInterval(refresh,5000);
+'use strict';
+const zh=/^zh/i.test(navigator.language||''), $=id=>document.getElementById(id);
+const words=zh?{
+ heading:'中繼加密',off:'關閉',standard:'標準',forward:'前向保密',activeLabel:'生效策略',lastLabel:'最近通過認證的請求',countLabel:'已認證請求',refresh:'重新整理',advanced:'進階部署',
+ idle:'',working:'正在讀取設定…',saving:'正在套用…',ready:'已套用。',
+ setupAction:'查看部署步驟',missing:'請管理員開通此 RS 的可信配對入口，再點同一檔位。',
+ conflict:'設定已變更。請重新開啟此外掛頁確認生效檔位。',
+ failed:'無法確認目前設定。請重新開啟此外掛頁後再試。',never:'尚無已認證的請求',
+ setup:'有既有可信配對入口時，直接選擇檔位即可。首次部署若尚無入口，請系統管理員一次性配置專用直連 HTTPS 和私有配對設定檔，然後再點一次要啟用的檔位。詳見 README 的「首次部署」。',
+ compat:'延續既有部署：不要清除舊的前向保密金鑰。Orca 仍只使用原本的網址和認證金鑰。',restore:'原有前向保密身分遺失。請還原原有金鑰；沒有產生替代金鑰。'
+}:{
+ heading:'Relay protection',off:'Off',standard:'Standard',forward:'Forward Secrecy',activeLabel:'Active policy',lastLabel:'Last authenticated request',countLabel:'Authenticated requests',refresh:'Refresh',advanced:'Advanced setup',
+ idle:'',working:'Reading settings…',saving:'Applying…',ready:'Applied.',
+ setupAction:'Show setup',missing:'Have the RS operator provision the trusted pairing origin, then click the tier again.',
+ conflict:'The configuration changed. Reopen this plugin page to see the active tier.',
+ failed:'Cannot confirm the active settings. Reopen this plugin page before retrying.',never:'No authenticated request yet',
+ setup:'An existing trusted pairing origin needs no new inputs. For a fresh deployment without one, have the RS operator provision the dedicated direct HTTPS origin and private profile once, then click the tier again. See “First deployment” in the README.',
+ compat:'For an existing deployment, leave the legacy Forward Secrecy credential unchanged. Orca continues to use the original URL and admission key.',restore:'Restore the existing Forward Secrecy identity. No replacement key was generated.'
+};
+document.documentElement.lang=zh?'zh-Hant':'en';for(const id of ['heading','off','standard','forward','activeLabel','lastLabel','countLabel','refresh','advanced','setup','compat','setupAction'])$(id).textContent=words[id];
+const group=$('tiers'), modes=Array.from(group.querySelectorAll('input')),current={mode:null,revision:0,ready:false};let busy=false;
+const call=async(method,path,value)=>{const q={method,path};if(value!==undefined){q.contentType='application/json';q.body=new TextEncoder().encode(JSON.stringify(value)).buffer}
+const r=await window.codexProxyPlugin.request(q);return {status:r.status,data:JSON.parse(new TextDecoder().decode(r.body))}};
+const statusText=s=>s==='off'?words.off:s==='no authenticated request yet'?words.never:s;
+function active(mode){for(const x of modes)x.checked=x.value===mode;}
+async function readStats(){const {status,data}=await call('GET','transport');if(status!==200)throw Error();$('configured').textContent=statusText(data.configured);$('observed').textContent=statusText(data.observed);$('count').textContent=String(data.authenticated_requests);}
+async function load(){const {status,data}=await call('GET','settings');if(status!==200||!modes.some(x=>x.value===data.mode)||!Number.isSafeInteger(data.revision))throw Error();Object.assign(current,{mode:data.mode,revision:data.revision,ready:data.originReady===true});active(data.mode);$('path').textContent=data.profilePath||'';group.disabled=false;}
+async function refresh(){if(busy)return;busy=true;group.disabled=true;$('setupAction').hidden=true;try{await Promise.all([load(),readStats()]);$('notice').textContent=words.idle;}catch{group.disabled=true;$('notice').textContent=words.failed;}finally{busy=false;}}
+async function choose(e){const requested=e.target.value;active(current.mode);if(busy||requested===current.mode)return;
+
+busy=true;group.disabled=true;$('setupAction').hidden=true;$('notice').textContent=words.saving;
+try{const {status,data}=await call('POST','settings',{mode:requested,revision:current.revision});if(status!==200||data.saved!==true){
+ if(data.code==='origin'){$('notice').textContent=words.missing;$('setupAction').hidden=false;group.disabled=false;return;}
+ if(data.code==='restore'){$('notice').textContent=words.restore;group.disabled=false;return;}
+ throw Error();}
+ // A switch can retire this host iframe. Never turn an acknowledgement into an "active" claim.
+ await load();await readStats();if(current.mode!==requested)throw Error();$('notice').textContent=words.ready;
+}catch{group.disabled=true;$('notice').textContent=words.conflict;}finally{busy=false;}}
+$('setupAction').onclick=e=>{e.preventDefault();$('advanced').closest('details').open=true;$('advanced').focus()};
+group.addEventListener('change',choose);$('refresh').onclick=refresh;refresh();
 </script></html>

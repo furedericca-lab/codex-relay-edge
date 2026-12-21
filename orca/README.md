@@ -2,9 +2,9 @@
 
 [English overview](../README.md) · [Chinese overview](../README.zh.md) · [Build the ZIP](#build-and-verification)
 
-Download the [Orca 0.2.2 ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.2) for your platform. For inner encryption, install the RS 0.2.2 plugin on the server as well. One local gateway serves all connected conversations:
+Download the [Orca 0.2.3 ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.3) for your platform. For inner encryption, install the RS 0.2.3 plugin on the server as well. One local gateway serves all connected conversations:
 
-Keep your saved RS URL and relay key. If RS encryption is **Off**, there is nothing else to enter or activate. If RS is configured for encrypted pairing, open **Connection Settings** and choose **Enable encrypted connection** once. Confirm the inner-encryption status before sending a request. Pairing does not enable startup at login.
+Keep your saved RS URL and relay key. If RS encryption is **Off**, there is nothing else to enter or activate. If RS is configured for encrypted pairing, open **Connection Settings** and choose **Verify and enable encrypted connection** once. Confirm the inner-encryption status before sending a request. Pairing does not enable startup at login.
 
 The high-tier credential is stored in Windows Credential Manager or Linux Secret Service. The gateway can reconnect after restart without another click once the vault is available.
 
@@ -20,7 +20,7 @@ Use only one process on `127.0.0.1:8792`. Run Orca, the gateway and Codex in the
 
 The panel uses Traditional Chinese. Control names below are English translations.
 
-1. Use Orca Desktop **v1.4.291+**, a Codex CLI with named profile support and a configured [RS plugin](../README.md#1-install-the-rs-plugin-on-your-server). Download the [Orca 0.2.2 ZIP for your platform](../README.md#packages) and extract it to a permanent location.
+1. Use Orca Desktop **v1.4.291+**, a Codex CLI with named profile support and a configured [RS plugin](../README.md#1-install-the-rs-plugin-on-your-server). Download the [Orca 0.2.3 ZIP for your platform](../README.md#packages) and extract it to a permanent location.
 2. Open **Settings → Plugins → Development folders…**, add the extracted folder containing `orca-plugin.json`, review the worker permissions and enable the plugin. Do not load the unbuilt `orca/plugin` directory.
 3. In the right sidebar, open **Codex Relay Edge → Connection Settings**. Enter your **RS Endpoint** (`https://YOUR-RS-HOST` or `https://YOUR-RS-HOST/v1/compress`) and **Pairing Key** (the RS plugin’s `relay-key`). Do not enter your model API key.
 4. If needed, expand **Codex Profile** before the first start. Enter the **name** of your model key environment variable (default `OPENAI_API_KEY`) and your absolute `CODEX_HOME` if nonstandard. Press **Save and Start**. The panel creates `codex-relay.config.toml` in that home without replacing an edited profile.
@@ -74,7 +74,7 @@ After the initial panel setup, wait for active replies to finish. Press **Stop P
 Description=Codex Relay Edge local gateway
 
 [Service]
-ExecStart=%h/.local/share/codex-relay-edge/linux-x64/0.2.2/codex-relay-peer gateway
+ExecStart=%h/.local/share/codex-relay-edge/linux-x64/0.2.3/codex-relay-peer gateway
 Restart=always
 RestartSec=2
 UMask=0077
@@ -95,7 +95,7 @@ This starts with the user manager; it does not boot WSL. **Stop Process** stops 
 
 **Windows:** For an optional per-user logon task, use these separate fields:
 
-- Program: `%LOCALAPPDATA%\CodexRelayEdge\windows-x64\0.2.2\codex-relay-peer.exe` (resolve the absolute path for the current account).
+- Program: `%LOCALAPPDATA%\CodexRelayEdge\windows-x64\0.2.3\codex-relay-peer.exe` (resolve the absolute path for the current account).
 - Arguments: `gateway`. Do not put the pairing key in the task.
 
 ### 2. Point the default provider at the local gateway

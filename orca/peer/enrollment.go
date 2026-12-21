@@ -460,8 +460,15 @@ func (a *autoEnrollment) update(ctx context.Context, c Config, click bool) strin
 		use = policyApprove
 	}
 	d := a.resolve(ctx, c, use)
-	if click && d.mode == "off" && d.reason == "" {
-		return "pair_not_required"
+	if click && d.reason == "" {
+		switch d.mode {
+		case "off":
+			return "pair_not_required"
+		case "standard", "forward-secret":
+			// Only a verified, protected policy may acknowledge an enable/retry action.
+		default:
+			return "pair_origin_unverified"
+		}
 	}
 	return d.reason
 }

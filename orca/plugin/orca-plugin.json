@@ -3,7 +3,7 @@
   "execution": "trusted-worker",
   "id": "codex-relay-edge",
   "name": "Codex Relay Edge",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Switch local Codex requests between ordinary HTTPS and compressed relay transport.",
   "engines": {
     "orca": ">=1.4.291"

@@ -49,7 +49,10 @@ def main():
    print('PostgreSQL17 and Redis8 isolated authenticated TCP ready',flush=True)
    f=(sdk/'deploy/config.example.yaml').read_text().replace('port: 8080',f'port: {hp}').replace('postgres://codex_proxy@127.0.0.1:5432/codex_proxy',f'postgres://labuser@127.0.0.1:{pp}/postgres').replace('redis://127.0.0.1:6379/',f'redis://127.0.0.1:{rp}/').replace("password: &postgres_password ''",f"password: &postgres_password '{pgpw}'").replace("password: &redis_password ''",f"password: &redis_password '{rw}'").replace("default_password: ''",f"default_password: '{admin}'").replace('level: \'info\'',"level: 'warn'")
    if "host: '127.0.0.1'" not in f or "request_dump: false" not in f:raise RuntimeError('expected loopback-only stock example with request dump disabled')
-   (d/'deploy').mkdir();(d/'deploy/config.yaml').write_text(f);(d/'frontend/dist').mkdir(parents=True)
+   (d/'deploy').mkdir();(d/'deploy/config.yaml').write_text(f);(d/'frontend').mkdir()
+   official_web=os.environ.get('RELAY_STOCK_WEB')
+   if os.environ.get('RELAY_SETUP_CHECK')=='1' and official_web:(d/'frontend/dist').symlink_to(pathlib.Path(official_web).resolve(),target_is_directory=True)
+   else:(d/'frontend/dist').mkdir()
    rs=launch('rs',[base/'codex-proxy-rs/codex-proxy-rs','serve']);wait(hp,rs,36)
    sess=urllib.request.build_opener(urllib.request.ProxyHandler({}),urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
    origin=f'http://127.0.0.1:{hp}'
@@ -61,6 +64,12 @@ def main():
     except urllib.error.HTTPError as x: raise RuntimeError(f'{path.split("?")[0]} HTTP {x.code}')
    s,j=call('/api/auth/login',{'mode':'admin','username':'admin@cpr.local','password':admin});print('stock admin login',s,'envelope',list(j),flush=True)
    p=pathlib.Path(os.environ['RELAY_TEST_PACKAGE']).resolve();b=p.read_bytes();sha=hashlib.sha256(b).hexdigest()
+   setup_probe=os.environ.get('RELAY_SETUP_CHECK')=='1'
+   candidate, candidate_sha = b,sha
+   published=os.environ.get('RELAY_TEST_PUBLISHED_022') if setup_probe else None
+   if setup_probe:
+    legacy=pathlib.Path(published or os.environ['RELAY_TEST_OLD_PACKAGE']);b=legacy.read_bytes();sha=hashlib.sha256(b).hexdigest()
+    if published:match_sha(legacy,'c287e84d0e5e152728fd1e91c45fa8d214778f057d032ae558c5e6a9daf371e7')
    s,j=call('/api/admin/plugins/artifacts/upload?sha256='+sha,b,True);print('stock upload',s,'keys',list(j),flush=True)
    s,j=call('/api/admin/plugins/instances');info=j['data'];print('instances data',type(info),list(info)[:1] if isinstance(info,dict) else 'count '+str(len(info)),flush=True)
    rows=info if isinstance(info,list) else info.get('items',[]);row=next(x for x in rows if x['artifactSha256']==sha)
@@ -75,6 +84,13 @@ def main():
     time.sleep(.1)
    print('stock OFF running='+str(row.get('running'))+' compatibility='+str(row.get('compatibilityWarning'))+' loadError='+str(row.get('loadError')),flush=True)
    if not row.get('running'): raise RuntimeError('instance did not start')
+   if setup_probe:
+    from stock_setup import SetupProbe
+    gate_ui=SetupProbe(call,sess,origin,row['id'],candidate_sha,d)
+    if not published:
+     gate_ui.upgrade_from_off(candidate,sha)
+     sha=candidate_sha; opts['instance']['artifactSha256']=sha
+     row=gate_ui.row();cfg=row['configuration'];opts['instance']['configuration']=cfg
    # The API-key upstream only accepts a generated test credential and listens on loopback.
    apikey=secrets.token_urlsafe(38)
    events=[('response.created',{'type':'response.created','response':{'id':'resp_synthetic','object':'response','model':'gpt-5','status':'in_progress','output':[]}}),('response.output_text.delta',{'type':'response.output_text.delta','item_id':'msg_synthetic','output_index':0,'content_index':0,'delta':'fixture stock response'}),('response.completed',{'type':'response.completed','response':{'id':'resp_synthetic','object':'response','model':'gpt-5','status':'completed','output':[],'usage':{'input_tokens':1,'output_tokens':1,'total_tokens':2}}})]
@@ -154,6 +170,15 @@ def main():
      post=method=='POST';req=method+' /.well-known/codex-relay-edge/v1/'+('enroll' if post else 'policy')+' HTTP/1.1\r\nHost: '+host+':9443\r\nConnection: close\r\n'+('Authorization: Bearer '+pair+'\r\n' if post else '')+'\r\n';ss.sendall(req.encode());res=http.client.HTTPResponse(ss);res.begin();j=json.load(res)
      if res.status!=200 or j['endpoint']!='https://synth.example.invalid/v1/compress' or (not post and 'material' in j):raise RuntimeError('stock pairing failed')
      return j
+   if published:
+    policy('前向保密')
+    gate_ui.verify_published_high_upgrade(candidate,sha,enroll,peer_matrix,high)
+    return
+   if setup_probe:
+    gate_ui.check_fresh_profile(cfg,opts,host,directcert,enroll,oldcheck,peer_matrix)
+    # The legacy operator-configured fixture below is intentionally a different owner/state
+    # directory; stop the previous listener first. Live flips within each fixture keep it up.
+    call('/api/admin/plugins/instances/disable',{'id':row['id']})
    # The old peer stays up. New-source gateway tests run in-process and never bind its 8792.
    for label,mode in [('標準','standard'),('前向保密','forward-secret'),('關閉','off')]:
     policy(label);oldcheck(mode=='off',mode)
@@ -165,6 +190,8 @@ def main():
      if info['mode']!=mode or v['mode']!=mode:raise RuntimeError('wrong RS control policy')
      # The stock RS test uses the actual peer implementation via the same packaged source. No admin values are printed.
      peer_matrix((pair+'~'+v['material']) if mode=='standard' else v['material'],mode)
+   if setup_probe:
+    gate_ui.verify_cycle(policy,enroll,oldcheck,peer_matrix,high)
    print('stock 3.68.0-rc.1 / old real binary one unchanged PID / new peer all three policies: PASS',flush=True)
   except Exception as err:badlog(err)
 if __name__=='__main__':main()
