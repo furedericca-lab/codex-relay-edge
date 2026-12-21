@@ -1,4 +1,4 @@
-# Orca local relay (candidate)
+# Orca local relay
 
 Orca supplies the control panel and its encrypted keyring. A bundled native process forwards **only** local Codex requests to a paired [RS server plugin](../README.md). No separate relay service deployment, system service, autostart, or new default Codex provider. The panel targets **Windows x64 and native Linux x64/arm64**. The same peer also has a [headless CLI](#headless-cli) for Windows, Linux and Codex inside a WSL distribution. The desktop panel does not launch Codex inside WSL or an SSH workspace. No macOS build is provided.
 
@@ -6,7 +6,7 @@ Orca supplies the control panel and its encrypted keyring. A bundled native proc
 
 Panel control names below are translated into English.
 
-1. Install Orca Desktop **v1.4.291 or later** and the stock Codex CLI. Get the Orca ZIP for your OS and architecture from [Releases](https://github.com/furedericca-lab/codex-relay-edge/releases) when available; verify its accompanying SHA-256 and extract it to a folder you will keep. Do **not** upload this ZIP to RS. The RS server needs its own enabled plugin and working model credentials.
+1. Install Orca Desktop **v1.4.291 or later** and the stock Codex CLI. Get the Orca ZIP for your OS and architecture from [Releases](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.1.1); verify its accompanying SHA-256 and extract it to a folder you will keep. Do **not** upload this ZIP to RS. The RS server needs its own enabled plugin and working model credentials.
 2. In desktop Orca open **Settings → Plugins → Development folders…**, add the extracted `codex-relay-edge` folder, review its worker/capabilities and enable it. Open **Codex Relay Edge** in the right sidebar.
 3. Enter the HTTPS RS origin or its full `/v1/compress` base and the **pair key**; choose **Install and connect**. The key is stored via Orca’s OS-backed secret store. Linux needs a logged-in desktop with an unlocked keyring; plaintext fallback is forbidden.
 4. In **Optional Codex profile**, the default model API key variable is `OPENAI_API_KEY`. Change the **name** if your RS account uses a different variable; set its value in your usual terminal environment, not the panel. If your terminal uses a custom `CODEX_HOME`, enter the same absolute native directory on first install (Orca may filter it out of the worker’s environment).
@@ -22,14 +22,7 @@ Close the panel or Orca without choosing Stop to leave the independent process r
 
 The peer and Codex run in the **same environment**. For a WSL Codex CLI, run the Linux binary inside that same distribution; do not use the Windows executable. Both use the distribution’s own loopback. No Windows host IP, transparent proxy, mirrored networking, systemd, desktop session or keyring is required.
 
-1. Use the peer from an Orca **0.1.1** build (or a later compatible build). The published Release 0.2 contains Orca 0.1.0 and **does not have this command**. To build the binary directly from this source tree:
-
-   ```sh
-   cd orca/peer
-   go build -o codex-relay-peer .         # Linux or WSL
-   ```
-
-   On Windows, run the same two commands in PowerShell, using `go build -o codex-relay-peer.exe .` for the second command. With a matching newly built ZIP you can instead extract it and use the executable under `codex-relay-edge/bin/`; on Linux, use `chmod u+x codex-relay-peer` if the extractor removed execute permissions. Confirm it has the command with `run --help`.
+1. Download the ZIP for your environment from [Release Orca 0.1.1](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.1.1) and extract it there. Use the executable under `codex-relay-edge/bin/`. In WSL, select the matching Linux x64 or ARM64 ZIP, not the Windows ZIP. On Linux, use `chmod u+x codex-relay-peer` if extraction removed executable permission. No source build is necessary.
 
 2. In the first terminal, run:
 
@@ -49,7 +42,7 @@ The peer and Codex run in the **same environment**. For a WSL Codex CLI, run the
 
 ## Build and verification
 
-Go 1.25+ and Python 3. Build one native ZIP at a time; source ZIPs lack the verified peer binary. All third-party binary notices are included. The Rust server and its release workflow are unchanged.
+Go 1.25+ and Python 3. Build one native ZIP at a time; source ZIPs lack the verified peer binary. All third-party binary notices are included. The RS package is maintained separately; the release workflow builds both packages.
 
 ```sh
 python3 orca/package.py --target windows-x64
@@ -67,4 +60,4 @@ For a disposable native Windows test user with the port unused and no installed 
 
 The peer speaks the public `zstd-r1` protocol (including request-prefix reuse, negotiated dictionaries, a single signalled cache-miss retry and byte-exact SSE). The client does not change the RS server’s 64 ms/96 KiB flush policy. The control channel is same-user only (Windows named pipe; Linux 0700 runtime directory/0600 Unix socket); credentials are transferred to the verified peer in memory. Windows requires an independent process outside the GUI job. In a Linux desktop app unit the launcher uses a temporary user scope or fails closed; nothing is installed at boot. External Codex profiles cannot authenticate the owner of a plain HTTP loopback listener. Only use a trusted single-user desktop. If the panel says another process owns 8792, resolve that conflict before issuing an external request.
 
-**Candidate status:** build and protocol verification do not substitute for native desktop install, shutdown, vault or timing tests. Orca packages are pre-release builds; native performance parity has not been established.
+**Verification scope:** build and protocol checks do not substitute for native desktop lifecycle, vault or timing tests.
