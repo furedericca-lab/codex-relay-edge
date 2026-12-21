@@ -1,0 +1,37 @@
+{
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "id": "codex-relay-edge",
+  "name": "Codex Relay Edge",
+  "version": "0.1.0",
+  "description": "A Windows and Linux control panel for a private, detachable Codex compression relay.",
+  "engines": {
+    "orca": ">=1.4.291"
+  },
+  "pluginApi": 1,
+  "main": "worker.mjs",
+  "contributes": {
+    "panels": [
+      {
+        "id": "relay",
+        "title": "Codex Relay Edge",
+        "icon": "activity",
+        "entry": "panel.html"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "secrets:own"
+    },
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "terminal:send"
+    }
+  ]
+}

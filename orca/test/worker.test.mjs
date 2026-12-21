@@ -1,0 +1,26 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import os from 'node:os'
+import path from 'node:path'
+import * as fs from 'node:fs/promises'
+import {bridge,installProfile,removeProfile,profileText,endpoint} from '../plugin/worker.mjs'
+const key='T'.repeat(40)
+function lab(){
+ const db=new Map(),vault=new Map(),calls=[];let protection='os-keyring',binary=false,nonce,active,stopped=0
+ const orca={host:{async call(method,{key:k,value}={}){calls.push(method);const m=method.startsWith('storage.')?db:vault;switch(method.split('.')[1]){case 'get':return {value:m.get(k)??null};case 'set':m.set(k,value);return {ok:true};case 'delete':m.delete(k);return {ok:true};case 'protection':return {status:protection}}}}}
+ const state=()=>nonce?{status:'running',instance:nonce,revision:active.revision,remote:'untested',events:[]}:{status:'stopped',events:[]}
+ const io={supported:()=>true,home:s=>s||'local-home',binary:async install=>(binary||=!!install)?'binary':undefined,install:async()=>{},remove:async()=>{},removeBinary:async()=>{binary=false},control:async(_,{op,config})=>{if(op==='start'&&!nonce){nonce='abcdef-1';active=config}if(op==='apply'){active=config}if(op==='stop'){nonce=null;stopped++}return {ok:true,state:state()}}}
+ return {db,vault,calls,io,orca,newWorker:()=>bridge(orca,io),protect:v=>protection=v,get stopped(){return stopped}}
+}
+test('panel restart, save/apply, explicit stop and remove; secrets stay only in vault',async()=>{const l=lab(),a=l.newWorker();const x=await a('install',{remote:'https://example.invalid',key});assert.equal(x.state.revision,1);assert.equal(x.config.revision,1);assert(!JSON.stringify(x).includes(key));assert(!JSON.stringify([...l.db]).includes(key))
+ const b=l.newWorker();assert.equal((await b('status')).state.instance,x.state.instance);const y=await b('save',{remote:'https://other.invalid',key:'B'.repeat(32)});assert.equal(y.state.revision,1);assert.equal(y.config.revision,2)
+ assert.equal((await b('apply')).state.revision,2);await b('stop');assert.equal((await l.newWorker()('status')).state.status,'stopped');assert.equal(l.stopped,1);await b('start');const z=await b('remove');assert.equal(z.state.status,'not_installed');assert.equal(l.vault.size,0);assert.equal(l.db.size,0)})
+test('unavailable OS keyring and non-native host fail closed',async()=>{const l=lab();l.protect('unavailable');await assert.rejects(l.newWorker()('install',{remote:'https://test.invalid',key}),/os_keyring_unavailable/);assert.equal(l.vault.size,0);assert.equal(l.db.size,0);l.io.supported=()=>false;await assert.rejects(l.newWorker()('status'),/native_host_required/)})
+test('invalid peer URLs rejected, no double prefix or credentials',()=>{for(const i of ['http://t','https://a:b@host/x','https://t/v1','https://t/?b=1','https://t/?x','https://t/#test'])assert.throws(()=>endpoint(i));for(const i of ['https://t','https://t/','https://t/v1/compress/'])assert.equal(endpoint(i),'https://t/v1/compress')})
+test('preserve default config and a preexisting or edited opt-in profile',async()=>{const d=await fs.mkdtemp(path.join(os.tmpdir(),'orca-profile-'));try{const def=path.join(d,'config.toml'),f=path.join(d,'codex-relay.config.toml');await fs.writeFile(def,'# keep all existing settings\r\n');await fs.writeFile(f,'not ours');await assert.rejects(installProfile(d,'MODEL_KEY'),/profile_conflict/);assert.equal(await fs.readFile(f,'utf8'),'not ours');await fs.unlink(f);await Promise.all([installProfile(d,'MODEL_KEY'),installProfile(d,'MODEL_KEY')]);assert.equal(await fs.readFile(f,'utf8'),profileText('MODEL_KEY'));await fs.appendFile(f,'# user edit\n');await assert.rejects(removeProfile(d,'MODEL_KEY'),/profile_changed/);await fs.writeFile(f,profileText('MODEL_KEY'));await removeProfile(d,'MODEL_KEY');assert.equal(await fs.readFile(def,'utf8'),'# keep all existing settings\r\n');assert.deepEqual(await fs.readdir(d),['config.toml'])}finally{await fs.rm(d,{recursive:true,force:true})}})
+
+import {nativeTarget} from '../plugin/native.mjs'
+test('native adapters do not launch on SSH, macOS or WSL; fixed native commands',async()=>{const win=nativeTarget('win32','x64',{LOCALAPPDATA:'C:\\Local'},'',''),linux=nativeTarget('linux','x64',{},'6.1','/home/test')
+ assert.equal(nativeTarget('darwin','arm64',{},'','/tmp'),null);assert.equal(nativeTarget('linux','x64',{},'5.15-Microsoft','/tmp'),null);assert(!win.validPath('\\\\ssh\\host'));assert(linux.validPath('/home/test/w'))
+ for(const obj of [win,linux]){const l=lab();l.io.target=obj;assert.equal((await l.newWorker()('install',{remote:'https://test.invalid',key})).platform,obj.name);let row={id:'w',hostId:'remote',path:obj==win?'C:\\x':'/home/test/w',name:'test'};let launched;const host=l.orca.host.call.bind(l.orca.host);l.orca.host.call=async(k,p)=>{if(k==='workspace.readContext')return {workspaceId:'w'};if(k==='workspace.list')return {workspaces:[row]};if(k==='terminal.create'){launched=p;return {terminalId:'t'}}return host(k,p)};await assert.rejects(l.newWorker()('openCodex'),/local_workspace_required/);assert(!launched);row.hostId='local';assert.equal((await l.newWorker()('openCodex')).openedWorkspace,'test');assert.equal(launched.command,obj.command);await l.newWorker()('stop');await assert.rejects(l.newWorker()('openCodex'),/not_running/)}
+})
