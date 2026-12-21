@@ -2,7 +2,7 @@
 
 [English overview](../README.md) · [Chinese overview](../README.zh.md) · [Build the ZIP](#build-and-verification)
 
-This guide covers the **0.2.2 source version**. For the [published 0.2.0 packages](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.0), use the [matching install guide](https://github.com/furedericca-lab/codex-relay-edge/blob/orca-0.2.0/orca/README.md). For 0.2.2, [build the ZIP](#build-and-verification) and install the matching RS plugin to use inner encryption. One local gateway serves all connected conversations:
+Download the [Orca 0.2.2 ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.2) for your platform. For inner encryption, install the RS 0.2.2 plugin on the server as well. One local gateway serves all connected conversations:
 
 For the operator's direct origin requirements, see [inner transport setup](../README.md#optional-protect-traffic-inside-https). Keep your existing URL and bearer. Under **Connection Settings**, the peer verifies the RS policy separately. If RS requires a protected tier, choose **Enable encrypted connection** once per device. No manual key paste, separate algorithm selector, or per-device registration in RS is needed. The second status line reports the last observed transport; the verified RS policy is shown separately. After quitting/reopening or restarting the computer, starting the same peer reuses its saved enrollment and negotiates a fresh live session. A new installation needs its own one-time click. When installing against a known legacy-only RS, explicitly authorize legacy HTTPS after discovery reports no pairing record; this cannot override a trusted pin or TLS error.
 
@@ -20,7 +20,7 @@ Use only one process on `127.0.0.1:8792`. Run Orca, the gateway and Codex in the
 
 The panel uses Traditional Chinese. Control names below are English translations.
 
-1. Use Orca Desktop **v1.4.291+**, a Codex CLI with named profile support and a configured [RS plugin](../README.md#1-install-the-rs-plugin-on-your-server). Build the [0.2.2 ZIP for your platform](#build-and-verification) and extract it to a permanent location.
+1. Use Orca Desktop **v1.4.291+**, a Codex CLI with named profile support and a configured [RS plugin](../README.md#1-install-the-rs-plugin-on-your-server). Download the [Orca 0.2.2 ZIP for your platform](../README.md#packages) and extract it to a permanent location.
 2. Open **Settings → Plugins → Development folders…**, add the extracted folder containing `orca-plugin.json`, review the worker permissions and enable the plugin. Do not load the unbuilt `orca/plugin` directory.
 3. In the right sidebar, open **Codex Relay Edge → Connection Settings**. Enter your **RS Endpoint** (`https://YOUR-RS-HOST` or `https://YOUR-RS-HOST/v1/compress`) and **Pairing Key** (the RS plugin’s `relay-key`). Do not enter your model API key.
 4. If needed, expand **Codex Profile** before the first start. Enter the **name** of your model key environment variable (default `OPENAI_API_KEY`) and your absolute `CODEX_HOME` if nonstandard. Press **Save and Start**. The panel creates `codex-relay.config.toml` in that home without replacing an edited profile.
