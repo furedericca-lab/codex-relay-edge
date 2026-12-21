@@ -32,29 +32,21 @@ Requirements: Codex Proxy RS **v3.68.0-rc.1+**, Linux x64 and **glibc 2.34+**.
 
 ### Optional: protect traffic inside HTTPS
 
-RS has one inner-transport selector. It defaults to **Off**. Compression remains enabled; the two protected modes encrypt the compressed stream inside HTTPS. The data-plane TLS terminator still sees traffic lengths, timing and the outer relay endpoint. Protected conversations, model credentials and cache IDs are inside the inner stream.
+**Off is the default.** Leave it off to keep using the existing RS URL, relay key, compression and HTTPS. Existing clients do not need to change their settings.
 
-| RS policy | Data transport after trusted setup |
+If your RS already has a verified setup for encrypted pairing:
+
+1. On RS, choose **Standard** or **Forward Secrecy**.
+2. In Orca, keep the saved RS URL and relay key. Under **Connection Settings**, select **Enable encrypted connection** once on each computer.
+3. Check the inner-encryption status before sending a request. If pairing cannot be verified, keep encryption **Off** for ordinary compressed HTTPS, or ask your server administrator to check the setup.
+
+| RS policy | Behavior |
 | --- | --- |
-| `off` | Original zstd-r1 over HTTPS; no inner encryption. Existing clients keep their URL, key and protocol. |
-| `standard` | RFC 9180 HPKE (X25519/HKDF-SHA256/ChaCha20-Poly1305). With a saved public key, the first protected application request uses no additional handshake round trip. No forward-secrecy guarantee for recordings if the old private key leaks. |
-| `forward-secret` | `Noise_NNpsk0_25519_ChaChaPoly_SHA256`, a separate group pairing secret and fresh ephemeral keys per session; one extra cold round trip, no early application data. Established lanes are reused. |
+| Off | Original zstd-r1 over HTTPS, with no inner encryption. |
+| Standard | ChaCha20-Poly1305. After pairing, the first encrypted request needs no extra handshake round trip. |
+| Forward Secrecy | Noise with fresh session keys. A new session takes one extra round trip; subsequent requests can reuse that session. |
 
-**Configure the direct pairing origin once per RS.** For data endpoint `https://HOST/v1/compress`, provision DNS-only `relay-pair.HOST`, port `9443`, directly to this RS. Give it a publicly trusted TLS 1.3 certificate whose **only DNS SAN is that exact name**, with its private key held on RS, outside the CDN. In plugin settings configure `inner-public-endpoint`, `pair-origin-listen` (for example `0.0.0.0:9443`), `pair-origin-cert` (PEM chain) and `pair-origin-key` (absolute path, private key mode `0600`). Keep that hostname and its certificate private key outside the CDN. The client rejects wildcard certificates, system-added CAs and redirects. Someone legitimately controlling that exact name and its publicly trusted certificate at first registration can impersonate it; pairing requires independent DNS/certificate control. After registration Orca also pins the public key.
-
-`pair-origin-trusted-bearer` acknowledges this deployment's **unexposed** admission credential, not an encryption switch. Replace a credential already visible to an untrusted TLS intermediary **before** enabling any new pairing. Legacy/off traffic may expose the original bearer again; never reuse a known exposed credential for further enrollment. RS cannot determine who saw it historically. High mode needs a separate random `inner-key` on RS (generate once with the plugin binary's `--generate-inner-key`); it is never the admission bearer. This plugin instance represents one authorization group: do not reuse credentials across accounts, independent RS deployments or uncoordinated replicas.
-
-**On each Orca device:** Keep the existing RS URL and bearer. The peer first reads the tier on the independent TLS origin without sending a credential. If protection is required, select **Enable encrypted connection** once. The original inputs stay unchanged; there is no key to copy or algorithm to select. High credentials live in the device's OS vault (Windows Credential Manager or Linux Secret Service); a locked or unavailable vault fails closed. Already-enrolled devices reconnect on restart, with new live sessions; adding or reinstalling one device does not replace the others. Closing Orca and OS startup remain separate from pairing persistence. Model traffic uses the original endpoint, including its CDN if configured.
-
-Reverse proxies must preserve request headers `X-Cre-Session` and `X-Cre-Frame` beneath `/v1/compress/.inner/`. The latter carries at most 384 Base64URL characters of authenticated ciphertext on an established session; larger messages use the HTTP body. Do not log either header. Missing or ambiguous records fail closed; the peer never sends plaintext or retries an ambiguous model operation.
-
-Orca can reuse a verified **protected** policy for up to 40 seconds and renews it before expiry. A cached **Off** result is status only: before each ordinary zstd/HTTPS or **Disable Compression** direct request, the gateway checks its pinned origin again, after preparing the local request. This adds a control round trip. A pinned, credential-free check may reuse its existing short-lived HTTPS connection; otherwise it opens and verifies a new one. A reused connection never authorizes a request without a fresh, non-cacheable policy response. The check carries neither the model request nor the bearer. If the authority cannot be verified, Orca blocks the request locally. A permitted pre-model cache-miss replay checks the policy again too.
-
-A pre-upgrade legacy profile continues when there is no pairing DNS entry, shown as **unverified legacy**. On a fresh installation with a known old RS, explicitly confirm the legacy-only connection after discovery reports no entry. The exception is bound to the saved URL and credential. It cannot override a recorded identity, a TLS verification failure, or a protected policy. Never send confidential data over a new/unverified route.
-
-A server change cannot recall a request already authorized and dispatched; verify the new protected policy before resuming sensitive traffic during a planned switch. Old clients are rejected by the relay when protection is enforced but may already have sent their request to the data-plane TLS terminator. Ordinary `/v1/*` requests from clients outside this gateway are outside the plugin's scope. Orca reports the verified RS policy separately from the last observed transport. RS shows the configured policy and the last authenticated request.
-
-Keep the recipient identity, public marker and replay journal in `inner-state-dir` on a durable local disk; back them up/restore them together. Inconsistent state is rejected. The journal protects one RS instance across restarts. The historical compression measurements below do not characterize encrypted traffic.
+A request already sent cannot be recalled by changing the server policy. When switching a live deployment to encryption, verify the protected status before resuming sensitive requests. Ordinary requests made outside this gateway are outside the plugin's scope.
 
 ## 2. Install the Orca plugin on your computer
 

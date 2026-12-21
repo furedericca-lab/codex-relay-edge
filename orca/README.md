@@ -4,17 +4,17 @@
 
 Download the [Orca 0.2.2 ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.2) for your platform. For inner encryption, install the RS 0.2.2 plugin on the server as well. One local gateway serves all connected conversations:
 
-For the operator's direct origin requirements, see [inner transport setup](../README.md#optional-protect-traffic-inside-https). Keep your existing URL and bearer. Under **Connection Settings**, the peer verifies the RS policy separately. If RS requires a protected tier, choose **Enable encrypted connection** once per device. No manual key paste, separate algorithm selector, or per-device registration in RS is needed. The second status line reports the last observed transport; the verified RS policy is shown separately. After quitting/reopening or restarting the computer, starting the same peer reuses its saved enrollment and negotiates a fresh live session. A new installation needs its own one-time click. When installing against a known legacy-only RS, explicitly authorize legacy HTTPS after discovery reports no pairing record; this cannot override a trusted pin or TLS error.
+Keep your saved RS URL and relay key. If RS encryption is **Off**, there is nothing else to enter or activate. If RS is configured for encrypted pairing, open **Connection Settings** and choose **Enable encrypted connection** once. Confirm the inner-encryption status before sending a request. Pairing does not enable startup at login.
 
-The standard tier stores the RS public identity in private local state. The high-tier credential never enters the desktop config file: Windows uses Credential Manager, Linux uses the login collection of the Secret Service API. Unlock the vault before using high mode. Headless WSL without Secret Service cannot persist a high-tier enrollment; the peer reports this rather than falling back to a plaintext secret file. An unavailable or changed control identity blocks a protected route. High pairing is shared within this RS authorization group only; independent RS deployments need independent credentials.
+The high-tier credential is stored in Windows Credential Manager or Linux Secret Service. The gateway can reconnect after restart without another click once the vault is available.
 
 | Setup | How to start Codex | What the panel controls |
 | --- | --- | --- |
 | [Dedicated profile](#install-and-use) | `codex --profile codex-relay` | Conversations using the profile. Your default provider stays unchanged. |
-| [Default provider](#default-routing-and-startup) | Launch Codex as usual | All conversations using the configured local gateway, including existing ones after a one-time resume. |
-| [Headless CLI](#headless-cli) | Start `run` in one terminal, then use the profile in another | Nothing. This is a separate foreground process. |
+| [Default provider](#default-routing-and-startup) | Launch Codex as usual | All conversations using the configured local gateway. |
+| [Headless CLI](#headless-cli) | Start `run` in one terminal, then use the profile in another | A separate foreground process; it does not enroll for inner encryption. |
 
-Use only one process on `127.0.0.1:8792`. Run Orca, the gateway and Codex in the **same environment**: Windows x64, Linux x64/arm64 or a single WSL distribution running Linux Orca. Windows Orca does not control a separate WSL instance. Only use a trusted single-user system: a Codex HTTP profile cannot verify which process owns a loopback port.
+Use only one process on `127.0.0.1:8792`. Run Orca, the gateway and Codex in the same environment. Windows Orca does not control a separate WSL instance.
 
 ## Install and use
 
