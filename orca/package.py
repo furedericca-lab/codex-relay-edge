@@ -12,7 +12,7 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "0.1.1"
+VERSION = "0.2.0"
 MODS = ("github.com/Microsoft/go-winio", "github.com/klauspost/compress", "golang.org/x/sys", "golang.org/x/term")
 
 def main():
@@ -51,7 +51,12 @@ def main():
         (stage/"bundle.json").write_text(json.dumps({"sha256":hashlib.sha256(raw).hexdigest(),"version":VERSION,"target":a.target})+"\n")
         shutil.copyfile(ROOT.parent / "LICENSE", stage / "LICENSE")
         (stage/"licenses").mkdir()
-        shutil.copyfile(Path(run("env","GOROOT"))/"LICENSE",stage/"licenses"/"Go.txt")
+        goroot = Path(run("env","GOROOT"))
+        license_file = goroot/"LICENSE"
+        # Debian/Ubuntu split the toolchain notices out of GOROOT.
+        if not license_file.exists() and goroot.parent == Path("/usr/lib") and goroot.name.startswith("go-"):
+            license_file = Path("/usr/share/doc")/("golang-"+goroot.name[3:]+"-go")/"copyright"
+        shutil.copyfile(license_file,stage/"licenses"/"Go.txt")
         for m in MODS:
             mod=json.loads(run("list","-m","-json",m)); folder=Path(mod["Dir"])
             f=next((f for f in (folder/"LICENSE",folder/"LICENSE.txt",folder/"COPYING") if f.is_file()),None)

@@ -17,19 +17,25 @@ type live struct {
 	streaming bool
 }
 type State struct {
-	Status    string  `json:"status"`
-	Instance  string  `json:"instance,omitempty"`
-	Version   string  `json:"version,omitempty"`
-	Revision  int     `json:"revision,omitempty"`
-	Remote    string  `json:"remote"`
-	LastError string  `json:"lastError,omitempty"`
-	Waiting   int     `json:"waiting"`
-	Streaming int     `json:"streaming"`
-	Total     int64   `json:"total"`
-	Retry     int64   `json:"retry"`
-	Up        int64   `json:"up"`
-	Down      int64   `json:"down"`
-	Events    []Event `json:"events"`
+	Supervised bool    `json:"supervised,omitempty"`
+	Mode       string  `json:"mode,omitempty"`
+	Endpoint   string  `json:"endpoint,omitempty"`
+	HasKey     bool    `json:"hasKey,omitempty"`
+	Raw        int64   `json:"raw"`
+	Direct     int64   `json:"direct"`
+	Status     string  `json:"status"`
+	Instance   string  `json:"instance,omitempty"`
+	Version    string  `json:"version,omitempty"`
+	Revision   int     `json:"revision,omitempty"`
+	Remote     string  `json:"remote"`
+	LastError  string  `json:"lastError,omitempty"`
+	Waiting    int     `json:"waiting"`
+	Streaming  int     `json:"streaming"`
+	Total      int64   `json:"total"`
+	Retry      int64   `json:"retry"`
+	Up         int64   `json:"up"`
+	Down       int64   `json:"down"`
+	Events     []Event `json:"events"`
 }
 type Stats struct {
 	sync.Mutex
@@ -51,10 +57,13 @@ func (x *Stats) event(k string, id, ms int64, code string) {
 		x.s.Events = append([]Event(nil), x.s.Events[len(x.s.Events)-48:]...)
 	}
 }
-func (x *Stats) begin() int64 {
+func (x *Stats) begin(direct bool) int64 {
 	x.Lock()
 	defer x.Unlock()
 	x.s.Total++
+	if direct {
+		x.s.Direct++
+	}
 	id := x.s.Total
 	x.s.Waiting++
 	x.cur[id] = live{time.Now(), false}
@@ -103,6 +112,11 @@ func (x *Stats) end(id int64, k, why string) {
 }
 func (x *Stats) resetRemote()       { x.Lock(); defer x.Unlock(); x.s.Remote = "untested" }
 func (x *Stats) setRemote(s string) { x.Lock(); defer x.Unlock(); x.s.Remote = s }
+func (x *Stats) raw(n int64) {
+	x.Lock()
+	defer x.Unlock()
+	x.s.Raw += n
+}
 func (x *Stats) bytes(up bool, n int) {
 	x.Lock()
 	defer x.Unlock()

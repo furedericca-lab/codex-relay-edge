@@ -21,7 +21,7 @@ import (
 	"github.com/klauspost/compress/zstd"
 )
 
-const version = "0.1.1"
+const version = "0.2.0"
 const codec = "zstd-r1"
 const bodyLimit = 16 << 20
 const window = 96 << 10
@@ -194,6 +194,7 @@ func prefix(a, b []byte) int {
 }
 
 type Relay struct {
+	gateway *gateway
 	mu      sync.RWMutex
 	cfg     Config
 	client  *http.Client
@@ -207,6 +208,10 @@ func newRelay(c Config, client *http.Client) (*Relay, error) {
 	if !c.valid() {
 		return nil, errBad
 	}
+	return makeRelay(c, client)
+}
+
+func makeRelay(c Config, client *http.Client) (*Relay, error) {
 	if client == nil {
 		t := http.DefaultTransport.(*http.Transport).Clone()
 		t.DisableCompression = true
@@ -238,6 +243,9 @@ func (r *Relay) configure(c Config) error {
 }
 func (r *Relay) snapshot() (Config, *cache) { r.mu.RLock(); defer r.mu.RUnlock(); return r.cfg, r.hist }
 func (r *Relay) probe(ctx context.Context, c Config) string {
+	if !keyRE.MatchString(c.Key) {
+		return "missing_pair_key"
+	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	req, e := http.NewRequestWithContext(ctx, "HEAD", c.Remote+"/models", nil)
@@ -299,7 +307,9 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	c, hist := r.snapshot()
-	id := r.stats.begin()
+	// Pin the transport before reading the body, including for long-lived SSE.
+	direct := r.gateway != nil && r.gateway.direct.Load()
+	id := r.stats.begin(direct)
 	outcome := "error"
 	reason := "request_failed"
 	defer func() {
@@ -314,7 +324,18 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		fail(w, 413, "LOCAL_BODY_LIMIT")
 		return
 	}
-	target := c.Remote + strings.TrimPrefix(req.URL.RequestURI(), "/v1/compress")
+	suffix := strings.TrimPrefix(req.URL.RequestURI(), "/v1/compress")
+	r.stats.raw(int64(len(plain)))
+	if direct {
+		outcome, reason = r.forwardPlain(w, req, strings.TrimSuffix(c.Remote, "/compress")+suffix, plain, id)
+		return
+	}
+	if c.Key == "" {
+		reason = "missing_pair_key"
+		fail(w, 503, "MISSING_PAIR_KEY")
+		return
+	}
+	target := c.Remote + suffix
 	sc := scope(req.Header, req.Method, req.URL.RequestURI())
 	old := hist.get(sc, "up")
 	prev := hist.get(sc, "down")
@@ -448,7 +469,8 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	sse := strings.EqualFold(strings.TrimSpace(strings.Split(media, ";")[0]), "text/event-stream")
 	writer := &flowWriter{dst: w, onText: func() { r.stats.text(id) }, observe: sse, remember: one(res.Header, "X-Relay-Remember") == "1"}
 	r.stats.stream(id)
-	_, e = io.CopyBuffer(writer, dec, make([]byte, 32<<10))
+	n, e := io.CopyBuffer(writer, dec, make([]byte, 32<<10))
+	r.stats.raw(n)
 	if e == nil {
 		e = single.verify()
 	}

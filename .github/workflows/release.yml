@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Numeric RS tag (e.g. 0.2) or Orca tag (e.g. orca-0.1.1)'
+        description: 'Numeric RS tag (e.g. 0.2) or Orca tag (e.g. orca-0.2.0)'
         required: true
         type: string
       publish:
@@ -66,7 +66,7 @@ jobs:
               ;;
             *)
               if [[ ! "$INPUT_TAG" =~ $rs_pattern ]]; then
-                echo 'Use a numeric RS tag such as 0.2, or an Orca tag such as orca-0.1.1.' >&2
+                echo 'Use a numeric RS tag such as 0.2, or an Orca tag such as orca-0.2.0.' >&2
                 exit 1
               fi
               normalized="$INPUT_TAG"
@@ -124,10 +124,10 @@ jobs:
           [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
           printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
 
-      - name: Test the Orca worker and native peer
+      - name: Test the Orca panel, worker and native peer
         run: |
           set -euo pipefail
-          node --test orca/test/worker.test.mjs
+          node --test orca/test/*.test.mjs
           cd orca/peer
           go version
           go vet -mod=readonly ./...

@@ -1,63 +1,163 @@
-# Orca local relay
+# Codex Relay Edge for Orca
 
-Orca supplies the control panel and its encrypted keyring. A bundled native process forwards **only** local Codex requests to a paired [RS server plugin](../README.md). No separate relay service deployment, system service, autostart, or new default Codex provider. The panel targets **Windows x64 and native Linux x64/arm64**. The same peer also has a [headless CLI](#headless-cli) for Windows, Linux and Codex inside a WSL distribution. The desktop panel does not launch Codex inside WSL or an SSH workspace. No macOS build is provided.
+[English overview](../README.md) · [繁體中文](../README.zh.md) · [Build the ZIP](#build-and-verification)
+
+**Orca 0.2.0** uses one local gateway for all connected conversations. Choose how Codex connects to it:
+
+| Setup | How to start Codex | What the panel controls |
+| --- | --- | --- |
+| [Dedicated profile](#install-and-use) | `codex --profile codex-relay` | Conversations using the profile. Your default provider stays unchanged. |
+| [Default provider](#default-routing-and-startup) | Launch Codex as usual | All conversations using the configured local gateway, including existing ones after a one-time resume. |
+| [Headless CLI](#headless-cli) | Start `run` in one terminal, then use the profile in another | Nothing. This is a separate foreground process. |
+
+Use only one process on `127.0.0.1:8792`. Run Orca, the gateway and Codex in the **same environment**: Windows x64, Linux x64/arm64 or a single WSL distribution running Linux Orca. Windows Orca does not control a separate WSL instance. Only use a trusted single-user system: a Codex HTTP profile cannot verify which process owns a loopback port.
 
 ## Install and use
 
-Panel control names below are translated into English.
+1. Use Orca Desktop **v1.4.291+**, a Codex CLI with named profile support and a configured [RS plugin](../README.md#1-install-the-rs-plugin-on-your-server). Extract the [Orca ZIP for your platform](../README.md#packages) to a permanent location.
+2. Open **Settings → Plugins → Development folders…**, add the extracted folder containing `orca-plugin.json`, review the worker permissions and enable the plugin. Do not load the unbuilt `orca/plugin` directory.
+3. In the right sidebar, open **Codex Relay Edge → 連線設定**. Enter your **RS 對端網址** (`https://YOUR-RS-HOST` or `https://YOUR-RS-HOST/v1/compress`) and **配對金鑰** (the RS plugin’s `relay-key`). Do not enter your model API key.
+4. If needed, expand **Codex 選用設定檔** before the first start. Enter the **name** of your model key environment variable (default `OPENAI_API_KEY`) and your absolute `CODEX_HOME` if nonstandard. Press **儲存並啟動**. The panel creates `codex-relay.config.toml` in that home without replacing an edited profile.
+5. With your model API key available in the launch environment, choose **用專用設定檔開 Codex** in a local workspace or run `codex --profile codex-relay`. Send a short message. **測試對端** checks the pairing key only; a streamed answer and **完成** in **最近活動** verify the model request.
 
-1. Install Orca Desktop **v1.4.291 or later** and the stock Codex CLI. Get the Orca ZIP for your OS and architecture from [Releases](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.1.1); verify its accompanying SHA-256 and extract it to a folder you will keep. Do **not** upload this ZIP to RS. The RS server needs its own enabled plugin and working model credentials.
-2. In desktop Orca open **Settings → Plugins → Development folders…**, add the extracted `codex-relay-edge` folder, review its worker/capabilities and enable it. Open **Codex Relay Edge** in the right sidebar.
-3. Enter the HTTPS RS origin or its full `/v1/compress` base and the **pair key**; choose **Install and connect**. The key is stored via Orca’s OS-backed secret store. Linux needs a logged-in desktop with an unlocked keyring; plaintext fallback is forbidden.
-4. In **Optional Codex profile**, the default model API key variable is `OPENAI_API_KEY`. Change the **name** if your RS account uses a different variable; set its value in your usual terminal environment, not the panel. If your terminal uses a custom `CODEX_HOME`, enter the same absolute native directory on first install (Orca may filter it out of the worker’s environment).
-5. In a local workspace choose **Open Codex through the relay**. It opens a background terminal in the selected workspace. In an external native terminal use `codex --profile codex-relay`. The dedicated `codex-relay.config.toml` sets `http://127.0.0.1:8792/v1/compress` for the Responses/SSE provider; the existing default config, model and key storage stay untouched. A stock Codex build supporting standalone named profiles is required. The normal Codex launch remains unchanged; it does not silently enroll in the relay.
+The first successful setup enables compression for the dedicated profile. To resume an existing conversation through that profile, use `codex resume --profile codex-relay`. The regular `codex` command still uses your default provider.
 
-Close the panel or Orca without choosing Stop to leave the independent process running. Reopen the panel to reattach. **Stop** ends the relay and active requests. It stays stopped across reopening; the opt-in profile does not fall back to a direct upstream. **Start** starts it again. After a reboot, open Orca and press Start. The counters are for this process lifetime; no content history or raw chat is saved.
+### Compression and process controls
 
-**Rotate key:** save the new key, then apply. The saved and running revision differ until the native process accepts the change. Existing requests retain their original configuration; new ones use the new revision. Test connection checks pair authentication separately from the model key.
+The **全局壓縮** row describes the current mode. The compression button names the **next action**:
 
-**Remove or recover:** click **Stop and remove local settings** twice, then remove the Orca development folder. A manually edited Codex profile is left untouched; resolve it before retrying. If Orca is unavailable, execute the installed `codex-relay-peer[.exe] stop` as the same user. On Windows the executable is under `%LOCALAPPDATA%\CodexRelayEdge\windows-x64\<version>\`; on Linux `~/.local/share/codex-relay-edge/linux-{x64,arm64}/<version>/`. Do not stop a process by port or guessed PID. A wrong-platform package, occupied port, unverified control endpoint, unavailable keyring or unavailable OS isolation prevents connection. Removing only the UI does not implicitly stop the peer; stop it first.
+| Current status | Button | Result for subsequent requests |
+| --- | --- | --- |
+| **已開啟 · 壓縮傳輸** | **壓縮關閉** | Ordinary HTTPS to `/v1/…` on the same RS host, without relay credentials. |
+| **已關閉 · 普通 HTTPS** | **壓縮開啟** | Verify pairing, then compress requests and responses over `/v1/compress/…`. |
+
+All conversations using the local gateway share the setting. A request already in progress finishes on its original route. Switching does not replay it, restart Codex or erase history. **壓縮關閉** leaves the listener running.
+
+The green **運行中** and red **已停止** badges show whether the local process is running, independently of compression. Press **停止程序** twice within seven seconds to stop the process. This interrupts connected clients. Press **啟動程序** to restart it with the saved mode.
+
+Closing the panel does not stop the gateway. After a reboot, press **啟動程序** to restore the last saved mode unless you configured [automatic startup](#default-routing-and-startup).
+
+**運行負載** counts requests since the gateway started. **正文節省** compares original and transmitted body bytes across **both** modes. It excludes headers, TLS and other network overhead. It may show a dash while requests are active. Switching modes does not reset the counters.
+
+### Save or replace a pairing key
+
+While the gateway is running, open **連線設定**, enter the new key and press **驗證並儲存**. Use 32–128 ASCII letters, digits, hyphens or underscores. The gateway checks the new key against the configured RS endpoint before replacing the old file. A failed check leaves the previous key and mode intact. The panel never displays the stored value.
+
+| Environment | Pairing key location |
+| --- | --- |
+| Linux / WSL | `~/.orca/codex-relay-edge/realy.key` |
+| Windows | `%USERPROFILE%\.orca\codex-relay-edge\realy.key` |
+
+The desktop plugin stores **`realy.key`** as plaintext in your home directory. Keep the directory private and out of sync folders. Linux and WSL use directory mode `0700` and file mode `0600`; on Windows restrict access to your user profile. The same directory contains `endpoint` and `mode`.
+
+## Default routing and startup
+
+The plugin does not rewrite the default Codex configuration or create a login service. **Set up a reliable gateway first.** If it stops, clients configured for loopback cannot reach RS. There is no silent fallback.
+
+### 1. Start the installed gateway with your user session
+
+After the initial panel setup, wait for active replies to finish. Press **停止程序** twice before starting a supervisor. Use the installed binary, not another copy from the ZIP. Run it under the same user as Orca with `gateway --remote https://YOUR-RS-HOST` and the same RS host used for pairing. The gateway reads the saved key and mode. The panel can start and stop the enabled Linux user service shown below. Manage other supervisors, including Windows logon tasks, with their own tools.
+
+**Linux / WSL:** On systems with a systemd user manager, create `~/.config/systemd/user/codex-relay-edge.service`. Replace the hostname and use `linux-arm64` instead of `linux-x64` on ARM64.
+
+```ini
+[Unit]
+Description=Codex Relay Edge local gateway
+
+[Service]
+ExecStart=%h/.local/share/codex-relay-edge/linux-x64/0.2.0/codex-relay-peer gateway --remote https://YOUR-RS-HOST
+Restart=always
+RestartSec=2
+UMask=0077
+NoNewPrivileges=yes
+LimitCORE=0
+
+[Install]
+WantedBy=default.target
+```
+
+```sh
+systemctl --user daemon-reload
+systemctl --user enable --now codex-relay-edge.service
+systemctl --user status codex-relay-edge.service
+```
+
+This starts with the user manager; it does not boot WSL. **停止程序** stops the service without disabling future automatic startup. Without a supervisor, press **啟動程序** after login.
+
+**Windows:** For an optional per-user logon task, use these separate fields:
+
+- Program: `%LOCALAPPDATA%\CodexRelayEdge\windows-x64\0.2.0\codex-relay-peer.exe` (resolve the absolute path for the current account).
+- Arguments: `gateway --remote https://YOUR-RS-HOST`. Do not put the pairing key in the task.
+
+### 2. Point the default provider at the local gateway
+
+Check that the gateway owns port 8792 and that **測試對端** succeeds. Back up your private `$CODEX_HOME/config.toml` (default `~/.codex/config.toml`). In the **existing Responses provider for the same RS host** (`[model_providers.<id>]`), update these fields without duplicating them:
+
+```toml
+base_url = "http://127.0.0.1:8792/v1/compress"
+supports_websockets = false
+```
+
+Use HTTP/SSE with WebSockets disabled. Keep the provider name, authentication, extra headers, model catalog and other providers unchanged. Do not replace the remote RS address in the gateway with the loopback URL.
+
+### 3. Resume old conversations once
+
+New conversations using that provider now use the local gateway without `--profile`. For conversations opened before the change, let the current reply finish, then reopen the conversation or use `codex resume` to select it. After that, switching modes requires no reload. Profiles with their own remote URL and other Codex homes remain separate.
+
+Send a short message, switch modes, then send another in the **same conversation**. Check the **普通** and **壓縮** counts in **運行負載**. Restore your preferred mode afterward.
+
+## Recovery and removal
+
+- **No activity:** Check whether the conversation uses the local provider. Verify the Codex home, selected profile and host. A successful pairing test does not count as a model request.
+- **Port 8792 occupied:** Identify its owner before sending requests. Do not start a second peer or kill a process by guessed PID.
+- **Return to direct Codex access:** Restore the original provider URL and reopen affected sessions **before** stopping the gateway. If you only want to disable compression, use **壓縮關閉** instead.
+- **Orca unavailable:** For a panel-managed gateway, run the installed `codex-relay-peer stop` as the same user. For a supervised gateway, use the service manager.
+- **Remove the plugin:** For a supervised gateway, disable its user service or logon task first. Once the supervisor is stopped, or if you started the gateway from the panel, choose **本機程序 → 移除專用設定** twice to confirm. Remove the development folder in Orca. An edited profile and the pairing file are not automatically deleted.
+- **Change RS hosts:** The key is bound to its endpoint. Restore direct access and stop the gateway first. Remove the old panel settings and move the entire `.orca/codex-relay-edge` directory to a private backup. Enroll the new endpoint and key, then update any supervisor before reconnecting clients.
 
 ## Headless CLI
 
-The peer and Codex run in the **same environment**. For a WSL Codex CLI, run the Linux binary inside that same distribution; do not use the Windows executable. Both use the distribution’s own loopback. No Windows host IP, transparent proxy, mirrored networking, systemd, desktop session or keyring is required.
+Use this **instead of** the panel or supervised gateway. Extract the ZIP where Codex runs. For WSL, use the Linux ZIP for that distribution. From `codex-relay-edge/bin`, run:
 
-1. Download the ZIP for your environment from [Release Orca 0.1.1](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.1.1) and extract it there. Use the executable under `codex-relay-edge/bin/`. In WSL, select the matching Linux x64 or ARM64 ZIP, not the Windows ZIP. On Linux, use `chmod u+x codex-relay-peer` if extraction removed executable permission. No source build is necessary.
+```sh
+./codex-relay-peer run --remote https://YOUR-RS-HOST
+```
 
-2. In the first terminal, run:
+On Linux, use `chmod u+x codex-relay-peer` first if extraction removed execute permission. In PowerShell use `.\codex-relay-peer.exe run --remote https://YOUR-RS-HOST`.
 
-   ```sh
-   ./codex-relay-peer run --remote https://YOUR-RS-HOST
-   ```
+Enter the pairing key at the hidden prompt. Wait for **Ready**: the process has bound the port, verified pairing and created or matched the dedicated profile. It does not read or save the desktop key file. For noninteractive startup, use `--key-stdin` and pipe one key from a secret provider that closes the pipe. Never put a key in a command, URL, profile or log.
 
-   PowerShell: `.\codex-relay-peer.exe run --remote https://YOUR-RS-HOST`. Enter the RS **pairing key** at the hidden prompt. The process sends a pairing probe to RS and prints **Ready** only after it has bound `127.0.0.1:8792`, verified the peer and installed or matched the dedicated profile. It does not write the key to disk. For an existing supervisor, use `--key-stdin` and pipe one key from your secret provider; the producer must close the pipe. Do not put the key in a command, URL, log or profile. Each fresh start needs the key again.
+In another terminal with the same OS, distribution and Codex home, run `codex --profile codex-relay`. Provide your model API key via `OPENAI_API_KEY`, or pass `--model-env NAME` to the peer to use another variable. A manually changed profile is not overwritten.
 
-3. In a second terminal in the same environment, set your usual **model API key** in the environment as you normally do, then run `codex --profile codex-relay`. The default variable name is `OPENAI_API_KEY`; to use another name, pass `--model-env NAME` when starting the peer. The CLI creates only `codex-relay.config.toml` under `$CODEX_HOME` (default `~/.codex`), leaving `config.toml`, models and other profiles unchanged. Use the same `CODEX_HOME` in both terminals. If the dedicated profile was edited, startup refuses to overwrite it.
-
-4. Keep the first terminal open; Ctrl+C stops the peer. A supervisor can run the same foreground command; there is no automatic restart or boot service. Restart the command to rotate the pairing key. The desktop panel does not stop or manage this foreground process. Never start a second peer on an occupied port; identify the owner first, and wait for **Ready** before sending a model request. The opt-in profile targets loopback only and will not fall back to a direct provider. Use it only on a trusted single-user system. To remove CLI setup, stop the process, then remove just the generated `codex-relay.config.toml` after confirming you no longer use it from either the CLI or Orca; do not remove your global `config.toml`.
-
-**Desktop upgrade:** before replacing a 0.1.0 desktop package, click **Stop** in the old panel. If it has already been replaced and an old process still owns the port, use that version’s installed peer executable with `stop`. Do not delete the original settings or keyring entry just to upgrade.
-
-**Lifetime:** closing the CLI terminal or shutting down its WSL distribution stops this mode. Closing an unrelated Orca window does not. A supervisor must remain in the same environment.
+Ctrl+C, closing the terminal or shutting down WSL stops this process. Each restart needs the pairing key again. To remove this setup, stop the process and remove only the generated `codex-relay.config.toml` after confirming it is no longer in use. Do not remove the global `config.toml`.
 
 ## Build and verification
 
-Go 1.25+ and Python 3. Build one native ZIP at a time; source ZIPs lack the verified peer binary. All third-party binary notices are included. The RS package is maintained separately; the release workflow builds both packages.
+From the repository root, use Go 1.25+ and Python 3. Choose one target. Packages and SHA-256 files are written to `dist/`; source ZIPs lack the verified peer binary. All third-party binary notices are included. The RS package is maintained separately; the release workflow builds both packages.
 
 ```sh
 python3 orca/package.py --target windows-x64
 python3 orca/package.py --target linux-x64
 python3 orca/package.py --target linux-arm64
-node --test orca/test/worker.test.mjs
+```
+
+Run the tests with port 8792 free in the test environment. Do not stop a live gateway just to run the suite.
+
+```sh
+node --test orca/test/*.test.mjs
 (cd orca/peer && go test -race ./...)
 ```
 
 On Linux, `go test -run TestHeadlessCLIProcess` in `orca/peer` exercises the actual foreground executable against a disposable HTTPS fixture. To test a packaged executable, set `ORCA_TEST_HEADLESS_PEER` to its absolute path. `python3 orca/test/headless-tty.py /path/to/codex-relay-peer` checks hidden input and terminal restoration. These checks require an unused port 8792; no production credentials are used.
 
-Verify the extracted package with `orca plugin check <folder> --json` (the Linux CLI may be named `orca-ide`). For the packaged Linux lifecycle test use `bash orca/test/packaged-linux.sh dist/<linux-package>.zip` on an isolated Linux test machine that allows user/network namespaces and private Unix sockets. This uses a simulated Orca host plus the actual bundled peer; it does not test the desktop itself.
+Verify the extracted package with `orca plugin check <folder> --json` (the Linux CLI may be named `orca-ide`). For the packaged Linux lifecycle test use `bash orca/test/packaged-linux.sh dist/<linux-package>.zip` on an isolated Linux test machine that allows user/network namespaces and private Unix sockets. This exercises the bundled peer and a simulated Orca host, including a mode change during a stream, a rejected key rotation and a restart. It does not test the desktop itself.
 
-For a disposable native Windows test user with the port unused and no installed relay, point `ORCA_TEST_DISPOSABLE_WINDOWS_PEER` to the verified extracted peer executable and run `go test -v -run TestPackagedWindowsJobLifecycle` inside `orca/peer`. For a full acceptance run, hold a stream while quitting the real desktop, issue a second independent Codex request, reopen and compare the instance identifier, then stop/start. Audit results shall distinguish these on-device checks from source inspection, cross-compilation, and synthetic tests.
+For a disposable native Windows test user with the port unused and no installed relay, point `ORCA_TEST_DISPOSABLE_WINDOWS_PEER` to the verified extracted peer executable and run `go test -v -run TestPackagedWindowsJobLifecycle` inside `orca/peer`. For a full acceptance run, hold a stream while quitting the real desktop, issue a second independent Codex request, reopen and compare the instance identifier, then stop/start. Run this check on a disposable desktop, not a live gateway.
 
-The peer speaks the public `zstd-r1` protocol (including request-prefix reuse, negotiated dictionaries, a single signalled cache-miss retry and byte-exact SSE). The client does not change the RS server’s 64 ms/96 KiB flush policy. The control channel is same-user only (Windows named pipe; Linux 0700 runtime directory/0600 Unix socket); credentials are transferred to the verified peer in memory. Windows requires an independent process outside the GUI job. In a Linux desktop app unit the launcher uses a temporary user scope or fails closed; nothing is installed at boot. External Codex profiles cannot authenticate the owner of a plain HTTP loopback listener. Only use a trusted single-user desktop. If the panel says another process owns 8792, resolve that conflict before issuing an external request.
+## Protocol and process isolation
 
-**Verification scope:** build and protocol checks do not substitute for native desktop lifecycle, vault or timing tests.
+The peer speaks the public `zstd-r1` protocol (including request-prefix reuse, negotiated dictionaries, a single signalled cache-miss retry and byte-exact SSE). The client does not change the RS server’s 64 ms/96 KiB flush policy.
+
+The control channel is same-user only (Windows named pipe; Linux 0700 runtime directory/0600 Unix socket); credentials are transferred to the verified peer in memory. Windows requires an independent process outside the GUI job. In a Linux desktop app unit the launcher uses a temporary user scope or fails closed; the plugin does not install a login service.
+
+**Verification scope:** build and protocol checks do not substitute for native desktop lifecycle, file permissions or timing tests.

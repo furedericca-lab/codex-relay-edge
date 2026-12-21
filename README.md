@@ -2,26 +2,98 @@
 
 **English** · [Traditional Chinese](README.zh.md)
 
-Compress Codex traffic between your computer and your Codex Proxy RS server. Install the **RS plugin on the server** and the **Orca plugin on your computer**. If the server plugin is already enabled, skip to [Step 2](#2-install-the-orca-plugin-on-your-computer). For Codex in WSL or a terminal without Orca Desktop, use the [same-environment CLI](https://github.com/furedericca-lab/codex-relay-edge/blob/main/orca/README.md#headless-cli). The Orca 0.1.1 ZIPs below include the `run` command.
+**RS 0.2.0 · Orca 0.2.0**
 
-## Download
+Codex Relay Edge compresses Codex requests and streamed responses between your computer and Codex Proxy RS. Switch compression on or off in Orca without interrupting a reply. If the RS plugin is already enabled, [start with the client](#2-install-the-orca-plugin-on-your-computer).
 
-Choose the prebuilt packages from [Release Orca 0.1.1](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.1.1). The RS plugin is **0.2.0** and the Orca plugin is **0.1.1**. If RS 0.2.0 is already running, you only need the Orca ZIP.
+## Packages
 
-| Install on | Platform | Package | Checksum |
-| --- | --- | --- | --- |
-| RS server | Linux x64 | [Download TAR.GZ](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.1.1/codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.1.1/codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz.sha256) |
-| Orca / relay CLI | Windows x64 | [Download ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.1.1/codex-relay-edge-orca-0.1.1-windows-x64.zip) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.1.1/codex-relay-edge-orca-0.1.1-windows-x64.zip.sha256) |
-| Orca / relay CLI | Linux x64 | [Download ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.1.1/codex-relay-edge-orca-0.1.1-linux-x64.zip) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.1.1/codex-relay-edge-orca-0.1.1-linux-x64.zip.sha256) |
-| Orca / relay CLI | Linux ARM64 | [Download ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.1.1/codex-relay-edge-orca-0.1.1-linux-arm64.zip) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.1.1/codex-relay-edge-orca-0.1.1-linux-arm64.zip.sha256) |
+[Build the packages from source](#build-from-source) or look for the exact filenames below in [Releases](https://github.com/furedericca-lab/codex-relay-edge/releases). The Orca ZIP contains the desktop panel and the [headless CLI](#wsl-and-headless-terminals). For WSL, use the Linux ZIP for your distribution.
 
-Choose the named files under **Assets**. GitHub’s **Source code** archives do not contain the installable plugins. On Linux, save the package and its checksum in the same folder and run `sha256sum -c codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz.sha256` for the RS package (use your ZIP’s `.sha256` filename for Orca). On Windows, use PowerShell’s `Get-FileHash .\codex-relay-edge-orca-0.1.1-windows-x64.zip -Algorithm SHA256` and compare the hash with the matching checksum file.
+| Install on | Platform | Package |
+| --- | --- | --- |
+| RS server | Linux x64 | `codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz` |
+| Orca / CLI | Windows x64 | `codex-relay-edge-orca-0.2.0-windows-x64.zip` |
+| Orca / CLI | Linux x64 | `codex-relay-edge-orca-0.2.0-linux-x64.zip` |
+| Orca / CLI | Linux ARM64 | `codex-relay-edge-orca-0.2.0-linux-arm64.zip` |
+
+Verify the package against its `.sha256` file. For the Linux x64 client, run `sha256sum -c codex-relay-edge-orca-0.2.0-linux-x64.zip.sha256` in the download folder. On Windows, compare the output of `Get-FileHash .\codex-relay-edge-orca-0.2.0-windows-x64.zip -Algorithm SHA256` with the checksum.
+
+## 1. Install the RS plugin on your server
+
+Requirements: Codex Proxy RS **v3.68.0-rc.1+**, Linux x64 and **glibc 2.34+**.
+
+1. In the RS web admin, open **Plugins** and choose the local upload option.
+2. Upload the entire **`.tar.gz`** without extracting it. Confirm the preview says **Codex Relay Edge**.
+3. Set **`relay-key`** to a private random value of 32–128 letters, digits, hyphens, or underscores. Save and enable the plugin.
+4. Keep the key for Step 2. The client endpoint is `https://YOUR-RS-HOST/v1/compress`. Your existing RS model credentials and normal model routes stay unchanged.
+
+## 2. Install the Orca plugin on your computer
+
+Run Orca Desktop **v1.4.291+** and a Codex CLI with named profiles in the same environment. For WSL, run Linux Orca and Codex in the same distribution.
+
+1. Extract the [Orca ZIP](#packages) for your platform to a permanent location. In **Settings → Plugins → Development folders…**, add the folder containing `orca-plugin.json`, review the permissions and enable the plugin.
+2. In the right sidebar, open **Codex Relay Edge → 連線設定**. Enter the RS endpoint and the **pairing key** from Step 1. If you use a custom `CODEX_HOME` or model key variable, set it under **Codex 選用設定檔** first. Press **儲存並啟動** (save and start). Keep the **model API key** in Codex, not in this form.
+3. Run `codex --profile codex-relay` with the model key in `OPENAI_API_KEY` or your selected variable. Send a short message and check for **完成** in **最近活動**. **測試對端** only verifies pairing.
+
+### Switch compression
+
+Read the current mode under **全局壓縮**. The button shows the **next action**. The green **運行中** and red **已停止** badges refer to the local process. Both modes keep the local gateway running at `http://127.0.0.1:8792/v1/compress`.
+
+| Button | What the next request uses |
+| --- | --- |
+| **壓縮開啟** (enable) | Compressed HTTPS to RS `/v1/compress/…`. |
+| **壓縮關閉** (disable) | Ordinary HTTPS to the same RS host at `/v1/…`, without the pairing key. |
+
+The switch affects **every conversation already using this gateway**. It does not interrupt a reply in progress. Installing the plugin alone does not change your default provider. To use your usual Codex launch, [configure startup and the default provider](orca/README.md#default-routing-and-startup). Resume previously direct conversations once after that change.
+
+The gateway remembers the last mode. After a reboot, press **啟動程序** unless you configured automatic startup. Use **壓縮關閉** to turn off compression; pressing **停止程序** twice stops the gateway and interrupts connected clients.
+
+### Change the pairing key
+
+While the gateway is running, open **連線設定**, enter a new **配對金鑰** and press **驗證並儲存**. If verification fails, the previous key stays in use. The panel never displays the stored key.
+
+| Environment | Private plaintext file |
+| --- | --- |
+| Linux / WSL | `~/.orca/codex-relay-edge/realy.key` |
+| Windows | `%USERPROFILE%\.orca\codex-relay-edge\realy.key` |
+
+Keep the key file private and outside your project. See the [Orca guide](orca/README.md) for startup, recovery and removal.
+
+## WSL and headless terminals
+
+Without Orca Desktop, extract the ZIP where Codex runs. For WSL, use the Linux ZIP for your distribution. From `codex-relay-edge/bin`, run:
+
+```sh
+./codex-relay-peer run --remote https://YOUR-RS-HOST
+```
+
+Enter the pairing key at the hidden prompt. After **Ready**, run `codex --profile codex-relay` in a second terminal in the same environment. Ctrl+C stops the foreground process. This command does not save the key or respond to the Orca buttons. Do not run it alongside the gateway on the same port. See the [CLI guide](orca/README.md#headless-cli) for PowerShell and noninteractive startup.
+
+## Build from source
+
+**Orca:** From the repository root, with Go 1.25+ and Python 3, select `windows-x64`, `linux-x64`, or `linux-arm64`:
+
+```sh
+python3 orca/package.py --target linux-x64
+```
+
+For Linux x64, extract `dist/codex-relay-edge-orca-0.2.0-linux-x64.zip` for [Step 2](#2-install-the-orca-plugin-on-your-computer).
+
+**RS:** On Linux x64, install Rust 1.99.1, a C compiler, Git, Python 3 and binutils. The packaging script runs the Rust tests and verifies the archive.
+
+```sh
+git clone --depth 1 --branch v3.68.0-rc.1 https://github.com/zyycn/codex-proxy-rs /tmp/rs-release
+RS_SRC=/tmp/rs-release ./scripts/package.sh
+```
+
+Packages and checksums are written to `dist/`. To publish, maintainers can run [Release RS and Orca](https://github.com/furedericca-lab/codex-relay-edge/actions/workflows/release.yml) manually on `main`, using a numeric tag for the RS version (`0.2` for RS `0.2.0`) or an `orca-` tag for the Orca version (for example, `orca-0.2.0`). Both builds must pass before publication. Releases are stable by default; select **Pre-release** only when needed. Uncheck **Publish to GitHub Releases** for a build-only run.
 
 ## Relay behavior
 
-- The local relay compresses HTTP request and response bodies over the HTTPS link to RS. It can reuse unchanged conversation context across turns when both peers have the same cached prefix.
+- With compression enabled, the local relay compresses HTTP request and response bodies over the HTTPS link to RS. It can reuse unchanged conversation context across turns when both peers have the same cached prefix.
 - The relay restores SSE bytes before passing them to Codex. An interrupted response does not produce a success event.
-- The Orca panel shows active requests, streams and recent activity. The relay uses `/v1/compress`; ordinary RS routes stay unchanged.
+- The panel shows request counts, recent activity and cumulative body savings across both modes. Savings exclude HTTP headers, TLS and other network overhead.
 
 ## Measurements
 
@@ -37,52 +109,3 @@ In a separate simulated **200 ms RTT / 30% packet-loss** test with the same synt
 | Maximum SSE gap (p95) | 5.82 s | 11.20 s |
 
 The network counts include headers, lost packets, retransmissions and failed attempts. These are historical measurements of the relay service.
-
-## 1. Install the RS plugin on your server
-
-Requires Codex Proxy RS **v3.68.0-rc.1 or later compatible stable releases**, on Linux x64 with **glibc 2.34+**. Verify compatibility before upgrading RS; do not override a warning.
-
-1. In the RS web admin, open **Plugins** and choose the local upload option.
-2. Upload the entire **`.tar.gz`** without extracting it. Confirm the preview says **Codex Relay Edge**.
-3. Set **`relay-key`** to a private random value of 32–128 letters, digits, hyphens, or underscores. Save and enable the plugin. For an upgrade, switch versions on the **existing** plugin instance to retain its key and settings.
-4. Keep the key for Step 2. The client endpoint is `https://YOUR-RS-HOST/v1/compress`. Your existing RS model credentials and normal model routes stay unchanged.
-
-## 2. Install the Orca plugin on your computer
-
-Requires **Orca Desktop v1.4.291+** and a native Codex CLI that supports standalone named profiles. On Linux, use a desktop session with its system keyring unlocked. This desktop panel starts Codex in native workspaces only. A WSL distribution runs its own Linux peer via the [headless CLI](https://github.com/furedericca-lab/codex-relay-edge/blob/main/orca/README.md#headless-cli); it does not connect through Windows Orca. macOS is outside the project’s platform targets.
-
-1. Extract the ZIP for your OS and keep the extracted **`codex-relay-edge`** folder somewhere permanent. In Orca, go to **Settings → Plugins → Development folders…**, add that folder (the one containing `orca-plugin.json`), then enable the plugin.
-2. Open **Codex Relay Edge** in the right sidebar. Enter the RS HTTPS endpoint and the matching **pair key**. Before installing, expand **Optional Codex profile** if you need to use a custom model-key environment variable **name** or an existing custom `CODEX_HOME` (use its absolute path).
-3. Keep your **model API key** in Codex’s launch environment (`OPENAI_API_KEY` by default). Do not paste it into the panel. The panel control names in this guide are translated into English. Press **Install and connect**, then **Test peer**.
-4. Choose a native local workspace and click **Open Codex through the relay**, or launch it in a native terminal:
-
-   ```sh
-   codex --profile codex-relay
-   ```
-
-5. Send a short test message. Check that text streams back and the panel’s **Recent activity** shows a new request and completion. A successful **Test peer** confirms pairing only. Your normal Codex launch still uses its existing settings.
-
-**Start and stop:** Use **Stop** to stop the relay and **Start** to start it again. After a reboot, start it from Orca. This preview is designed to keep the relay running when Orca exits; verify it on your desktop with a fresh `codex --profile codex-relay` request after fully quitting Orca. If port `8792` is occupied, resolve the conflict before sending requests through the profile.
-
-**Uninstall:** In Orca, click **Stop and remove local settings** twice to confirm, then remove the development folder from **Settings → Plugins**. To remove the server side, disable it in the RS admin.
-
-## WSL and headless terminals
-
-Download the matching 0.1.1 ZIP above. For WSL, use the Linux ZIP for your distribution’s architecture, not the Windows ZIP. Extract it in the same environment where Codex runs, enter `codex-relay-edge/bin`, and run `./codex-relay-peer run --remote https://YOUR-RS-HOST`. If extraction removed executable permission, run `chmod u+x codex-relay-peer` first. Enter the pairing key at the hidden prompt. When it prints **Ready**, open a second terminal in the same OS or WSL distribution and run `codex --profile codex-relay` with your usual model API key. Ctrl+C in the first terminal stops the relay. The [CLI guide](https://github.com/furedericca-lab/codex-relay-edge/blob/main/orca/README.md#headless-cli) covers PowerShell, noninteractive startup and removal.
-
-## Build from source (optional)
-
-**RS:** On Linux x64, install Rust 1.99.1, a C compiler, Git, Python 3 and binutils. The packaging script runs the Rust tests and checks the resulting archive’s glibc compatibility.
-
-```sh
-git clone --depth 1 --branch v3.68.0-rc.1 https://github.com/zyycn/codex-proxy-rs /tmp/rs-release
-RS_SRC=/tmp/rs-release ./scripts/package.sh
-```
-
-**Orca:** With Go 1.25+ and Python 3, select `windows-x64`, `linux-x64`, or `linux-arm64`:
-
-```sh
-python3 orca/package.py --target linux-x64
-```
-
-Packages and checksums are written to `dist/`. To publish, maintainers can run [Release RS and Orca](https://github.com/furedericca-lab/codex-relay-edge/actions/workflows/release.yml) manually on `main`, using a numeric tag for the RS version (`0.2` for RS `0.2.0`) or an `orca-` tag for the Orca version (for example, `orca-0.1.1`). Both builds must pass before publication. Releases are stable by default; select **Pre-release** only when needed. Uncheck **Publish to GitHub Releases** for a build-only run.

@@ -16,6 +16,7 @@ import (
 
 type Command struct {
 	Instance string `json:"instance,omitempty"`
+	Gateway  bool   `json:"gateway,omitempty"`
 	Op       string `json:"op"`
 	Config   Config `json:"config,omitempty"`
 }
@@ -30,6 +31,12 @@ func bad(s string) Answer { return Answer{Code: s} }
 func view(r *Relay, nonce string) Answer {
 	c, _ := r.snapshot()
 	s := r.stats.view(c.Revision, nonce)
+	if r.gateway != nil {
+		s.Mode = r.gateway.mode()
+		s.Supervised = r.gateway.supervised
+		s.Endpoint = c.Remote
+		s.HasKey = c.Key != ""
+	}
 	return Answer{OK: true, State: &s}
 }
 func getCmd(r io.Reader) (Command, error) {
@@ -41,6 +48,9 @@ func getCmd(r io.Reader) (Command, error) {
 }
 func main() {
 	args := os.Args[1:]
+	if len(args) == 3 && args[0] == "gateway" && args[1] == "--remote" {
+		os.Exit(runGateway(args[2], true))
+	}
 	if len(args) > 0 && args[0] == "run" {
 		os.Exit(runCLI(args[1:]))
 	}
@@ -85,6 +95,9 @@ func serve() int {
 	}
 	m, e := getCmd(os.Stdin)
 	_ = os.Stdin.Close()
+	if e == nil && m.Op == "start" && m.Gateway {
+		return runGateway(m.Config.Remote, false)
+	}
 	if e != nil || m.Op != "start" || !m.Config.valid() {
 		return 2
 	}
@@ -92,6 +105,9 @@ func serve() int {
 	if e != nil {
 		return 2
 	}
+	return serveRelay(r)
+}
+func serveRelay(r *Relay) int {
 	httpL, e := net.Listen("tcp4", localAddr)
 	if e != nil {
 		return 4
@@ -138,17 +154,27 @@ func serve() int {
 					r.recordRemote(c.Revision, s)
 					a = view(r, nonce)
 					a.Probe = s
+				case "enable", "disable", "save_key":
+					if r.gateway != nil {
+						a = r.gateway.update(r, nonce, m)
+					}
 				case "apply":
+					if r.gateway != nil {
+						break
+					}
 					if r.configure(m.Config) == nil {
 						a = view(r, nonce)
 					} else {
 						a = bad("invalid_revision")
 					}
 				case "stop":
+					if r.gateway != nil && r.gateway.supervised {
+						break
+					}
 					a = Answer{OK: true}
 				}
 				_ = json.NewEncoder(conn).Encode(a)
-				if m.Op == "stop" {
+				if m.Op == "stop" && a.OK {
 					select {
 					case stop <- struct{}{}:
 					default:
@@ -187,10 +213,16 @@ var procError = errors.New("process control failed")
 var identRE = regexp.MustCompile("^[a-f0-9]{32}$")
 
 func control(m Command) Answer {
-	if m.Op != "start" && m.Op != "apply" && m.Op != "status" && m.Op != "probe" && m.Op != "stop" {
+	switch m.Op {
+	case "start", "apply", "status", "probe", "stop", "enable", "disable", "save_key":
+	default:
 		return bad("unknown_operation")
 	}
-	if (m.Op == "start" || m.Op == "apply") && !m.Config.valid() {
+	if m.Op == "start" && m.Gateway {
+		if _, e := cliEndpoint(m.Config.Remote); e != nil {
+			return bad("invalid_endpoint")
+		}
+	} else if (m.Op == "start" || m.Op == "apply") && !m.Config.valid() {
 		return bad("invalid_configuration")
 	}
 	if m.Op == "start" || m.Op == "stop" || m.Op == "apply" {

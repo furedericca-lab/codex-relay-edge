@@ -1,7 +1,54 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'"><link rel="stylesheet" href="panel.css"><title>Codex Relay Edge</title></head><body><main>
-<header><span class="eyebrow" id="platform">本機中繼</span><h1>Codex Relay Edge</h1><p>關閉 Orca 後，中繼會繼續運行。重新開機後請手動啟動。</p></header>
-<section aria-label="連線"><div class="line"><h2>連線狀態</h2><span id="badge" role="status">讀取中</span></div><dl><dt>本機程序</dt><dd id="local">—</dd><dt>運行中的對端</dt><dd id="remote">未測試</dd><dt>配置版本</dt><dd id="revision">—</dd><dt>Peer 版本</dt><dd id="version">—</dd></dl><div class="buttons"><button id="openCodex" class="primary">用中繼開 Codex</button><button id="start">啟動</button><button id="stop">停止</button><button id="probe">測試對端</button></div><small id="note" role="status" aria-live="polite"></small></section>
-<section><h2>運行負載</h2><div class="metrics"><div><b id="flight">—</b><span>在途</span></div><div><b id="waiting">—</b><span>等待回應</span></div><div><b id="streaming">—</b><span>接收串流</span></div></div><p id="counts">尚無運行資料</p></section>
-<section><h2>連線設定</h2><form id="setup"><label>RS 對端網址<input id="url" type="url" autocomplete="off" spellcheck="false" placeholder="https://your-rs.example/v1/compress"></label><label>配對金鑰<input id="key" type="password" autocomplete="new-password" spellcheck="false" placeholder="初次填入；更新設定時可留空"></label><details><summary>Codex 選用設定檔</summary><label>模型金鑰的環境變數名稱<input id="env" value="OPENAI_API_KEY" spellcheck="false" autocomplete="off"></label><label>Codex 設定目錄（選填）<input id="home" placeholder="預設為使用者的 .codex" autocomplete="off" spellcheck="false"></label><p>只建立 codex-relay.config.toml。模型金鑰沿用指定環境變數，不要貼在這裡。</p></details><div class="buttons"><button id="install" class="primary" type="submit">安裝並連線</button><button type="button" id="save">儲存／更換金鑰</button><button type="button" id="apply">套用配置</button></div></form><p>在 Windows 或 Linux 本機終端執行 <code>codex --profile codex-relay</code>；原本預設設定不變。</p></section>
-<section><div class="line"><h2>最近活動</h2><small>最多 48 筆</small></div><ol id="events"><li>尚無活動</li></ol><button id="remove" class="danger">停止並移除本機設定</button></section>
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+<link rel="stylesheet" href="panel.css"><title>Codex Relay Edge</title>
+</head>
+<body><main>
+<header>
+<span class="eyebrow" id="platform">本機中繼</span>
+<h1>Codex Relay Edge</h1>
+<p>壓縮設定從下一個請求生效，不中斷目前的回覆。</p>
+</header>
+<section aria-labelledby="connection">
+<div class="line"><h2 id="connection">連線狀態</h2><span id="badge" role="status">讀取中</span></div>
+<dl>
+<dt>本機程序</dt><dd id="local">—</dd>
+<dt>運行中的對端</dt><dd id="remote">—</dd>
+<dt>全局壓縮</dt><dd id="mode" role="status">—</dd>
+<dt>Peer 版本</dt><dd id="version">—</dd>
+</dl>
+<div class="buttons">
+<button id="toggle" class="primary" aria-describedby="mode" disabled>壓縮開啟</button>
+<button id="start" hidden>啟動程序</button>
+<button id="stop" hidden aria-describedby="note">停止程序</button>
+<button id="probe" disabled>測試對端</button>
+</div>
+<small id="note" role="status" aria-live="polite"></small>
+</section>
+<section>
+<h2>運行負載</h2>
+<div class="metrics"><div><b id="total">—</b><span>請求</span></div><div><b id="flight">—</b><span>進行中</span></div><div><b id="saving">—</b><span>正文節省</span></div></div>
+<p id="counts">尚無運行資料</p>
+</section>
+<section>
+<h2>連線設定</h2>
+<p id="resume" hidden>啟動程序後即可更換配對金鑰。</p>
+<form id="setup">
+<label for="url">RS 對端網址</label>
+<input id="url" type="url" required autocomplete="off" spellcheck="false" placeholder="https://your-rs.example">
+<label for="key">配對金鑰</label>
+<input id="key" type="password" required pattern="[A-Za-z0-9_\-]{32,128}" autocomplete="new-password" spellcheck="false" placeholder="輸入配對金鑰">
+<small id="location">~/.orca/codex-relay-edge/realy.key</small>
+<details id="profile"><summary>Codex 選用設定檔</summary>
+<label>模型金鑰環境變數名稱<input id="env" value="OPENAI_API_KEY"></label>
+<label>Codex 設定目錄（選填）<input id="home" placeholder="預設為使用者的 .codex"></label></details>
+<div class="buttons"><button id="save" class="primary" type="submit" disabled>驗證並儲存</button></div>
+</form>
+<div id="manual" hidden><button id="openCodex">用專用設定檔開 Codex</button>
+<details><summary>本機程序</summary><p>移除專用設定會停止程序，但保留配對金鑰檔。</p>
+<div class="buttons"><button id="remove">移除專用設定</button></div></details></div>
+</section>
+<section><div class="line"><h2>最近活動</h2><small>最多 48 筆</small></div><ol id="events"><li>尚無活動</li></ol></section>
 </main><script type="module" src="panel.mjs"></script></body></html>

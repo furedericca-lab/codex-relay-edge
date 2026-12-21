@@ -25,6 +25,12 @@ assert.equal(info.target,target.name);assert.equal(digest(await fs.readFile(path
 const prefix='event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":"fixture"}\n\n', suffix='event: response.completed\ndata: {"type":"response.completed"}\n\ndata: [DONE]\n\n'
 let policy='complete',gate,notify;const event=()=>{let go;const promise=new Promise(r=>go=r);return {go,promise}}
 const rs=https.createServer({key:await fs.readFile(caKey),cert:await fs.readFile(ca)},async(q,s)=>{
+ if(q.url==='/v1/responses'){
+  assert.equal(q.headers.authorization,model)
+  assert(!Object.keys(q.headers).some(k=>k.startsWith('x-relay-')))
+  for await(const b of q){}
+  s.writeHead(200,{'content-type':'text/event-stream'});s.end(prefix+suffix);return
+ }
  if(q.headers['x-relay-key']!==key){s.writeHead(401).end();return}
  if(q.method==='HEAD'){s.writeHead(204,{'x-relay-codec':'zstd-r1','x-relay-hit':'0'}).end();return}
  if(q.headers.authorization!==model||q.url!='/v1/compress/responses'){s.writeHead(403).end();return}
@@ -35,17 +41,18 @@ const rs=https.createServer({key:await fs.readFile(caKey),cert:await fs.readFile
  if(policy==='cut'){const raw=zlib.zstdCompressSync(Buffer.from(prefix+suffix),opts);s.end(raw.subarray(0,-3));return}
  const z=zlib.createZstdCompress(opts);z.pipe(s);z.write(prefix);z.flush(zlib.constants.ZSTD_e_flush,()=>{})
  if(policy==='hold'){notify.go();await gate.promise}
- z.end(suffix)
+ // Node 24 can append an empty second frame with end(suffix). Finish after the write drains.
+ z.write(suffix,()=>z.end())
 })
 await new Promise((r,j)=>rs.listen(0,'127.0.0.1',r).once('error',j))
 const remote='https://127.0.0.1:'+rs.address().port
 const endpoint='http://127.0.0.1:8792/v1/compress/responses',req=()=>fetch(endpoint,{method:'POST',headers:{authorization:model},body:'{"model":"fixture","stream":true}',signal:AbortSignal.timeout(8000)})
-const storage=new Map(),vault=new Map();let blockedTerminal=false,children=new Set(),profiles,active
+const storage=new Map();let blockedTerminal=false,children=new Set(),profiles,active
 async function worker(){
  const child=fork(fileURLToPath(new URL('./worker-driver.mjs',import.meta.url)),[path.join(packageRoot,'worker.mjs')],{stdio:['ignore','ignore','ignore','ipc'],env});children.add(child)
  let seq=0;const pend=new Map(),ready=event()
- child.on('message',m=>{if(m.ready)ready.go();else if(m.host){let value, db=m.host.startsWith('storage')?storage:vault;const p=m.p||{}
-  if(m.host==='secrets.protection')value={status:'os-keyring'};else if(m.host==='workspace.readContext')value={workspaceId:'local-fixture'};else if(m.host==='workspace.list')value={workspaces:[{id:'local-fixture',name:'fixture',hostId:'local',path:home}]};else if(m.host==='terminal.create'){assert(!blockedTerminal);assert.equal(p.command,'codex --profile codex-relay');value={terminalId:'fixture-terminal'}}else if(m.host.endsWith('.get'))value={value:db.get(p.key)??null};else if(m.host.endsWith('.set')){db.set(p.key,p.value);value={ok:true}}else if(m.host.endsWith('.delete')){db.delete(p.key);value={ok:true}}else throw Error('unknown host method')
+ child.on('message',m=>{if(m.ready)ready.go();else if(m.host){let value, db=storage;const p=m.p||{}
+  if(m.host==='workspace.readContext')value={workspaceId:'local-fixture'};else if(m.host==='workspace.list')value={workspaces:[{id:'local-fixture',name:'fixture',hostId:'local',path:home}]};else if(m.host==='terminal.create'){assert(!blockedTerminal);assert.equal(p.command,'codex --profile codex-relay');value={terminalId:'fixture-terminal'}}else if(m.host.endsWith('.get'))value={value:db.get(p.key)??null};else if(m.host.endsWith('.set')){db.set(p.key,p.value);value={ok:true}}else if(m.host.endsWith('.delete')){db.delete(p.key);value={ok:true}}else throw Error('unknown host method')
   child.send({hostReply:true,id:m.id,result:value})}
   else if(m.reply){pend.get(m.reply)?.(m.value);pend.delete(m.reply)}})
  await ready.promise
@@ -63,13 +70,23 @@ try{
  await second.kill()
  gate=event();notify=event();policy='wait';const pending=req();await notify.promise;await tset(w,s=>s.waiting===1&&s.streaming===0);const holdGate=event(),releasePrev=gate;gate=holdGate;policy='hold';notify=event();releasePrev.go();await notify.promise;await tset(w,s=>s.streaming===1&&s.waiting===0)
  await w.kill();w=await worker();active=w;assert.equal((await w.call('status')).state.instance,instance);assert.equal((await w.call('install',{remote})).state.instance,instance)
+ const off=await w.call('disable')
+ assert.equal(off.state.mode,'direct')
+ assert.equal(off.state.instance,instance)
+ assert.equal(await(await req()).text(),prefix+suffix)
+ assert.equal((await w.call('status')).state.direct,1)
  holdGate.go();assert.equal(await(await pending).text(),prefix+suffix);await tset(w,s=>s.waiting+s.streaming===0)
  await w.kill();policy='complete';assert.equal(await(await req()).text(),prefix+suffix);w=await worker();active=w;assert.equal((await w.call('status')).state.instance,instance)
- const save=await w.call('save',{remote,key:'z'.repeat(40)});assert.equal(save.state.revision,1);assert.equal(save.config.revision,2);assert.equal((await w.call('apply')).state.revision,2);const deny=await w.call('probe');assert.equal(deny.state.status,'running');assert.equal(deny.state.remote,'pair_auth_failed')
- await w.call('save',{remote,key});await w.call('apply');assert.equal((await w.call('probe')).state.remote,'reachable');assert.equal((await w.call('openCodex')).openedWorkspace,'fixture')
+ const file=path.join(home,'.orca','codex-relay-edge','realy.key')
+ assert.equal((await fs.stat(file)).mode&0o777,0o600)
+ assert.equal((await w.call('save',{key:'z'.repeat(40)})).code,'pair_auth_failed')
+ assert.equal(await fs.readFile(file,'utf8'),key)
+ assert.equal((await w.call('save',{key})).state.mode,'direct')
+ assert.equal((await w.call('enable')).state.mode,'compressed')
+ assert.equal((await w.call('probe')).state.remote,'reachable');assert.equal((await w.call('openCodex')).openedWorkspace,'fixture')
  policy='cut';const data=[];try{const response=await req();const r=response.body.getReader();for(;;){const o=await r.read();if(o.done)break;data.push(o.value)}}catch{}assert(!Buffer.concat(data).toString().includes('response.completed'));assert.equal((await w.call('status')).state.lastError,'stream_interrupted');policy='complete'
  await sample(w,'managed');assert((await w.call('stop')).ok);await w.kill();w=await worker();active=w;assert.equal((await w.call('status')).state.status,'stopped');blockedTerminal=true;assert.equal((await w.call('openCodex')).code,'not_running');await assert.rejects(req())
- const started=await manual({op:'start',config:{remote:remote+'/v1/compress',key,revision:3}});assert(started.ok,started.code);assert.notEqual(started.state.instance,instance);await sample(w,'manual');assert.equal(metrics[0].up,metrics[1].up);assert.equal(metrics[0].down,metrics[1].down)
- const filtered=JSON.stringify([...(storage.entries()),(await w.call('status'))]);assert(!filtered.includes(key)&&!filtered.includes(model)&&!filtered.includes(prefix));assert((await w.call('remove')).ok);assert.equal(vault.size,0);assert.equal(await fs.readFile(path.join(home,'.codex/config.toml'),'utf8'),original);assert.deepEqual(await fs.readdir(path.join(home,'.codex')),['config.toml'])
+ const started=await w.call('start');assert.equal(started.state.mode,'compressed');assert(started.ok,started.code);assert.notEqual(started.state.instance,instance);await sample(w,'restarted');assert.equal(metrics[0].up,metrics[1].up);assert.equal(metrics[0].down,metrics[1].down)
+ const filtered=JSON.stringify([...(storage.entries()),(await w.call('status'))]);assert(!filtered.includes(key)&&!filtered.includes(model)&&!filtered.includes(prefix));assert((await w.call('remove')).ok);assert.equal(await fs.readFile(path.join(home,'.codex/config.toml'),'utf8'),original);assert.deepEqual(await fs.readdir(path.join(home,'.codex')),['config.toml'])
  console.log(JSON.stringify({target:target.name,peer:info.sha256,scope:'real packaged binary; simulated Orca APIs; worker SIGKILL; loopback TLS; 15 samples per mode, warm-up/order not controlled; application body bytes',metrics},null,2))
-}finally{if(gate)gate.go();try{await manual({op:'stop'})}catch{}for(const c of children)c.kill('SIGKILL');rs.closeAllConnections();rs.close();await fs.rm(ctlDir,{recursive:true,force:true})}
+}finally{if(gate)gate.go();try{await fs.access(bin);await manual({op:'stop'})}catch{}for(const c of children)c.kill('SIGKILL');rs.closeAllConnections();rs.close();await fs.rm(ctlDir,{recursive:true,force:true})}

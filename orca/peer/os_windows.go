@@ -126,7 +126,7 @@ func launch(m Command) error {
 	opt := func(flags uint32) (*exec.Cmd, error) {
 		c := exec.Command(exe, "serve")
 		c.Stdin = rd
-		c.Env = []string{"SystemRoot=" + os.Getenv("SystemRoot")}
+		c.Env = []string{"SystemRoot=" + os.Getenv("SystemRoot"), "USERPROFILE=" + os.Getenv("USERPROFILE")}
 		c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: flags | windows.DETACHED_PROCESS | windows.CREATE_NEW_PROCESS_GROUP}
 		return c, c.Start()
 	}

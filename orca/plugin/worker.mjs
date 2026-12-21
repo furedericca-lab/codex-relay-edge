@@ -6,9 +6,9 @@ import os from 'node:os'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 
-import {currentTarget} from './native.mjs'
+import {currentTarget,userGateway} from './native.mjs'
 
-export const VERSION='0.1.1'
+export const VERSION='0.2.0'
 const here=path.dirname(fileURLToPath(import.meta.url))
 const profile='codex-relay.config.toml'
 const of=(code)=>Object.assign(new Error(code),{code})
@@ -43,33 +43,79 @@ export function controller(exe,cmd){
 }
 export function bridge(orca,io){
  const host=(k,v)=>orca.host.call(k,v);const read=async k=>(await host('storage.get',{key:k})).value
- const write=(k,v)=>host('storage.set',{key:k,value:v});const vault=async k=>(await host('secrets.get',{key:k})).value
- const lockedKey=async k=>{if((await host('secrets.protection',{})).status!=='os-keyring')throw of('os_keyring_unavailable');return k}
- const secretKey=rev=>'remote-key-'+rev;let queue=Promise.resolve()
- async function meta(){return (await read('settings'))||null}
- async function save(input){const old=await meta();const remote=endpoint(input.remote||old?.remote||'');const env=envName(input.modelEnv||old?.modelEnv||'OPENAI_API_KEY')
-  const home=io.home(input.home||old?.home||'');if(old&&(home!==old.home||env!==old.modelEnv))throw of('remove_before_changing_profile')
-  let k=input.key;if(!k&&old){k=await vault(secretKey(old.revision))}if(!/^[A-Za-z0-9_-]{32,128}$/.test(k||''))throw of('invalid_pair_key')
-  if(old&&!input.key&&old.remote===remote)return old
-  await lockedKey(k);const revision=(old?.revision||0)+1;await host('secrets.set',{key:secretKey(revision),value:k})
-  const c={remote,revision,modelEnv:env,home};try{await write('settings',c)}catch(e){await host('secrets.delete',{key:secretKey(revision)}).catch(()=>{});throw e}
-  if(old)await host('secrets.delete',{key:secretKey(old.revision)}).catch(()=>{});return c}
- async function secretConfig(c){if(!c)throw of('settings_required');const k=await vault(secretKey(c.revision));if(!k)throw of('missing_pair_key');return {remote:c.remote,key:k,revision:c.revision}}
+ const write=(k,v)=>host('storage.set',{key:k,value:v})
+ // Older local builds stored just a revision. Never return undefined fields to Orca.
+ async function settings(){
+  const c=await read('settings')
+  return c?.remote&&c.home&&c.modelEnv?{remote:c.remote,modelEnv:c.modelEnv,home:c.home}:null
+ }
+ let queue=Promise.resolve()
  async function run(op,arg={}){
   if(!io.supported())throw of('native_host_required')
-  if(op==='save'){await save(arg);return result()}
-  if(op==='install'){
-   const c=await save(arg);const exe=await io.binary(true);await io.install(c.home,c.modelEnv)
-   let a=await io.control(exe,{op:'start',config:await secretConfig(c)});if(a.state.revision!==c.revision)a=await io.control(exe,{op:'apply',config:await secretConfig(c)})
-   await io.control(exe,{op:'probe'});return result()
-  }
   if(op==='status')return result()
-  const c=await meta(),exe=await io.binary(false)
-  if(op==='remove'){
-   if(exe)await io.control(exe,{op:'stop'});if(c)await io.remove(c.home,c.modelEnv)
-   if(c)await host('secrets.delete',{key:secretKey(c.revision)});await host('storage.delete',{key:'settings'});await host('storage.delete',{key:'lastStop'});await io.removeBinary();return result()
+  const c=await settings()
+  const exe=await io.binary(op==='install')
+  if(!exe)throw of('install_required')
+  const control=(op,fields={})=>io.control(exe,{op,...fields})
+  let before
+  if(['start','stop','install','remove'].includes(op)){
+   before=(await control('status')).state
+   const service=await io.service?.(exe,before)
+   if(service||arg.service||before.supervised){
+    if(!service||(op!=='start'&&op!=='stop'))throw of('supervised')
+    const starting=op==='start'
+    if(starting?before.status!=='stopped':!before.supervised||arg.instance!==before.instance)throw of('instance_changed')
+    await service().catch(()=>{throw of('service_failed')})
+    // systemd can report "active" before the verified control socket is ready.
+    for(let i=0;i<30;i++){
+     const next=(await control('status')).state
+     if(starting?next.supervised&&next.status==='running':next.status==='stopped')return result()
+     await new Promise(resolve=>setTimeout(resolve,100))
+    }
+    throw of('service_failed')
+   }
   }
-  if(!exe||!c)throw of('install_required')
+  if(op==='install'||op==='start'){
+   const remote=endpoint(arg.remote||c?.remote||'')
+   if(c&&c.remote!==remote)throw of('endpoint_changed')
+   const home=io.home(arg.home||c?.home||'')
+   const modelEnv=envName(arg.modelEnv||c?.modelEnv||'OPENAI_API_KEY')
+   if(c&&(home!==c.home||modelEnv!==c.modelEnv))throw of('remove_before_changing_profile')
+   if(arg.key&&!/^[A-Za-z0-9_-]{32,128}$/.test(arg.key))throw of('invalid_pair_key')
+   const {state}=await control('start',{gateway:true,config:{remote}})
+   if(state.endpoint!==remote)throw of('endpoint_changed')
+   try{
+    if(arg.key)await control('save_key',{instance:state.instance,config:{key:arg.key}})
+    if(!state.supervised){
+     await io.install(home,modelEnv)
+     await write('settings',{remote,home,modelEnv})
+    }
+    if(op==='install'&&arg.key)await control('enable',{instance:state.instance})
+   }catch(e){
+    if(before.status==='stopped'&&!state.supervised)await control('stop',{instance:state.instance}).catch(()=>{})
+    throw e
+   }
+   return result()
+  }
+  if(op==='save'){
+   if(!/^[A-Za-z0-9_-]{32,128}$/.test(arg.key||''))throw of('invalid_pair_key')
+   await control('save_key',{instance:arg.instance,config:{key:arg.key}})
+   return result()
+  }
+  if(['enable','disable','probe'].includes(op)){
+   await control(op,{instance:arg.instance})
+   return result()
+  }
+  if(op==='remove'||op==='stop'){
+   if(arg.instance&&arg.instance!==before.instance)throw of('instance_changed')
+   await control('stop',{instance:before.instance})
+   if(op==='remove'){
+    if(c)await io.remove(c.home,c.modelEnv)
+    await host('storage.delete',{key:'settings'})
+    await io.removeBinary()
+   }
+   return result()
+  }
   if(op==='openCodex'){
    const s=(await io.control(exe,{op:'status'})).state;if(s.status!=='running')throw of('not_running')
    const ctx=await host('workspace.readContext',{}), list=await host('workspace.list',{})
@@ -78,16 +124,17 @@ export function bridge(orca,io){
    // Fixed command; never put a path, token, or user-supplied string in shell syntax.
    await host('terminal.create',{workspaceId:row.id,title:'Codex · Relay',command:io.target.command});return {...await result(),openedWorkspace:String(row.name||'本機工作區').slice(0,120)}
   }
-  else if(op==='start'){let a=await io.control(exe,{op,config:await secretConfig(c)});if(a.state.revision!==c.revision)await io.control(exe,{op:'apply',config:await secretConfig(c)})}
-  else if(op==='apply'){await io.control(exe,{op,config:await secretConfig(c)})}
-  else if(op==='stop'){await io.control(exe,{op});await write('lastStop',Date.now())}
-  else if(op==='probe')await io.control(exe,{op});else throw of('unknown_operation')
-  return result()
+  throw of('unknown_operation')
  }
- async function result(){const c=await meta(),exe=await io.binary(false);const state=exe?(await io.control(exe,{op:'status'})).state:{status:'not_installed',remote:'untested',events:[]}
-  return {config:c?{remote:c.remote,revision:c.revision,modelEnv:c.modelEnv,home:c.home}:null,state,lastStop:await read('lastStop'),platform:io.target?.name||null,pluginVersion:VERSION}}
+ async function result(){
+  const exe=await io.binary(false)
+  const state=exe?(await io.control(exe,{op:'status'})).state:{status:'not_installed',remote:'untested',events:[]}
+  const service=!!(exe&&await io.service?.(exe,state))
+  const config=state.supervised||service?null:await settings()
+  return {config,state,service,platform:io.target?.name||null,pluginVersion:VERSION}
+ }
  // Serialize changes from overlapping requests; status never implicitly starts a relay.
- return (op,input)=>{if(op==='status')return run(op,input);const task=queue.then(()=>run(op,input));queue=task.catch(()=>{});return task}
+ return (op,input)=>{if(op==='status')return run(op);const task=queue.then(()=>run(op,input??{}));queue=task.catch(()=>{});return task}
 }
 export default function activate(orca){
  const target=currentTarget(),supported=()=>!!target
@@ -105,9 +152,9 @@ export default function activate(orca){
   const tmp=await fs.mkdtemp(path.join(app,'.install-'));const stage=path.join(tmp,target.file);try{await fs.copyFile(src,stage,constants.COPYFILE_EXCL);await fs.chmod(stage,0o700);if(await hash(stage)!==expected)throw of('bad_bundle');try{await fs.link(stage,dest)}catch(e){if(e.code!=='EEXIST')throw e}}finally{await fs.unlink(stage).catch(()=>{});await fs.rmdir(tmp).catch(()=>{})}
   if(await hash(dest)!==expected)throw of('executable_changed');return dest
  }
- const call=bridge(orca,{supported,target,binary,control:controller,install:installProfile,remove:removeProfile,home(s){
+ const call=bridge(orca,{supported,target,binary,control:controller,service:userGateway,install:installProfile,remove:removeProfile,home(s){
    const h=s||process.env.CODEX_HOME||path.join(os.homedir(),'.codex')
    if(!target.validPath(h))throw of('invalid_local_codex_home');return path.normalize(h)
  },async removeBinary(){const exe=await binary(false);if(exe)for(let n=0;;n++){try{await fs.unlink(exe);break}catch(e){if(n===25||!['EBUSY','EPERM'].includes(e.code))throw e;await new Promise(r=>setTimeout(r,100))}}}})
- for(const op of ['status','install','save','openCodex','start','stop','apply','probe','remove'])orca.panels.handle(op,async(input)=>{try{return {ok:true,...await call(op,input||{})}}catch(e){return {ok:false,code:/^[a-z_]{1,60}$/.test(e.code)?e.code:'operation_failed'}}})
+ for(const op of ['status','install','save','openCodex','start','stop','enable','disable','probe','remove'])orca.panels.handle(op,async(input)=>{try{return {ok:true,...await call(op,input||{})}}catch(e){return {ok:false,code:/^[a-z_]{1,60}$/.test(e.code)?e.code:'operation_failed'}}})
 }
