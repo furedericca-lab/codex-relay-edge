@@ -17,6 +17,27 @@ Choose the prebuilt packages from [Release 0.2](https://github.com/furedericca-l
 
 Choose the named files under **Assets**. GitHub’s **Source code** archives do not contain the installable plugins. On Linux, save the package and its checksum in the same folder and run `sha256sum -c codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz.sha256` for the RS package (use your ZIP’s `.sha256` filename for Orca). On Windows, use PowerShell’s `Get-FileHash .\codex-relay-edge-orca-0.1.0-windows-x64.zip -Algorithm SHA256` and compare the hash with the matching checksum file.
 
+## Relay behavior
+
+- The local relay compresses HTTP request and response bodies over the HTTPS link to RS. It can reuse unchanged conversation context across turns when both peers have the same cached prefix.
+- The relay restores SSE bytes before passing them to Codex. An interrupted response does not produce a success event.
+- The Orca panel shows active requests, streams and recent activity. The relay uses `/v1/compress`; ordinary RS routes stay unchanged.
+
+## Measurements
+
+In a Decision Service loopback test, compressed SSE response bodies were **89% smaller** for a mixed stream (text, code, tool calls and PNG), **97% smaller** for session text, and **25% smaller** for a PNG-heavy stream. These counts exclude network overhead.
+
+In a separate simulated **200 ms RTT / 30% packet-loss** test with the same synthetic inputs:
+
+| Metric | Direct HTTP/SSE | Decision Service relay |
+| --- | ---: | ---: |
+| Upload per completed request | 89.2 KiB | 17.0 KiB |
+| Download per completed request | 110.3 KiB | 23.2 KiB |
+| Completed requests | 14/20 | 19/20 |
+| Maximum SSE gap (p95) | 5.82 s | 11.20 s |
+
+The network counts include headers, lost packets, retransmissions and failed attempts. These are historical Decision Service measurements; equivalent network measurements for this Orca preview are not yet available.
+
 ## 1. Install the RS plugin on your server
 
 Requires Codex Proxy RS **v3.68.0-rc.1 or later compatible stable releases**, on Linux x64 with **glibc 2.34+**. Verify compatibility before upgrading RS; do not override a warning.
