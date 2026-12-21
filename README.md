@@ -26,4 +26,10 @@ The uploadable archive and checksum are written to `dist/`.
 
 ## Publish a release
 
-Open **Actions → Release plugin → Run workflow**, select `main`, and enter the release tag. For plugin version `0.2.0`, use tag **`0.2`**. Releases are only built on manual dispatch, never on push or merge. GitHub publishes both verified assets to [Releases](https://github.com/furedericca-lab/codex-relay-edge/releases) after a successful build.
+Open **Actions → Release RS and Orca → Run workflow**, select `main`, and enter a tag matching the RS plugin version (`0.2` for RS `0.2.0`). The Orca version comes from its own manifest. Uncheck **Publish to GitHub Releases** for a build-only run; artifacts then remain in the Actions run.
+
+The two build jobs run in parallel. The workflow publishes one [GitHub pre-release](https://github.com/furedericca-lab/codex-relay-edge/releases) only after both jobs and the final checksum gate pass. It includes the RS Linux x64 archive and the Orca ZIPs for Windows x64, Linux x64 and Linux arm64, each with a SHA-256 file. Pushes and merges never trigger publishing. Native desktop lifecycle tests are separate from CI.
+
+## Orca desktop client
+
+The optional [Orca local relay](orca/README.md) provides the paired desktop side on Windows and Linux. It installs separately from the RS server archive; Codex uses an opt-in local provider.

@@ -1,12 +1,17 @@
-name: Release plugin
+name: Release RS and Orca
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag, for example 0.2 for plugin version 0.2.0'
+        description: 'Release tag matching the RS version, e.g. 0.2 for 0.2.0'
         required: true
         type: string
+      publish:
+        description: 'Publish to GitHub Releases (uncheck for build-only verification)'
+        required: true
+        type: boolean
+        default: true
 
 permissions: {}
 
@@ -15,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  rs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-22.04
     timeout-minutes: 35
@@ -67,49 +72,120 @@ jobs:
       - name: Transfer the checked release assets
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: linux-amd64-release
+          name: rs-linux-x64
           path: |
             dist/codex-relay-edge-${{ steps.metadata.outputs.version }}-x86_64-unknown-linux-gnu.tar.gz
             dist/codex-relay-edge-${{ steps.metadata.outputs.version }}-x86_64-unknown-linux-gnu.tar.gz.sha256
           if-no-files-found: error
           retention-days: 3
 
-  publish:
+  orca:
     if: github.ref == 'refs/heads/main'
-    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    env:
+      GOTOOLCHAIN: go1.27.5
+    outputs:
+      version: ${{ steps.metadata.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Read the Orca plugin version
+        id: metadata
+        run: |
+          set -euo pipefail
+          version="$(python3 -c 'import json; print(json.load(open("orca/plugin/orca-plugin.json"))["version"])')"
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+
+      - name: Test the Orca worker and native peer
+        run: |
+          set -euo pipefail
+          node --test orca/test/worker.test.mjs
+          cd orca/peer
+          go version
+          go vet -mod=readonly ./...
+          go test -mod=readonly -race ./...
+
+      - name: Build and verify three Orca packages
+        env:
+          VERSION: ${{ steps.metadata.outputs.version }}
+        run: |
+          set -euo pipefail
+          for platform in windows-x64 linux-x64 linux-arm64; do
+            python3 orca/package.py --target "$platform"
+            archive="codex-relay-edge-orca-${VERSION}-${platform}.zip"
+            (cd dist && sha256sum --check --strict "$archive.sha256")
+            python3 -m zipfile -t "dist/$archive"
+          done
+
+      - name: Transfer the checked Orca assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: orca-desktop
+          path: |
+            dist/codex-relay-edge-orca-${{ steps.metadata.outputs.version }}-*.zip
+            dist/codex-relay-edge-orca-${{ steps.metadata.outputs.version }}-*.zip.sha256
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    if: github.ref == 'refs/heads/main' && inputs.publish
+    needs: [rs, orca]
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      - name: Retrieve the checked release assets
+      - name: Retrieve the checked RS assets
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: linux-amd64-release
-          path: release-assets
+          name: rs-linux-x64
+          path: release-assets/rs
 
-      - name: Verify the archive and checksum
+      - name: Retrieve the checked Orca assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: orca-desktop
+          path: release-assets/orca
+
+      - name: Verify all four packages and prepare release assets
         working-directory: release-assets
         env:
-          VERSION: ${{ needs.build.outputs.version }}
+          RS_VERSION: ${{ needs.rs.outputs.version }}
+          ORCA_VERSION: ${{ needs.orca.outputs.version }}
         run: |
           set -euo pipefail
-          archive="codex-relay-edge-${VERSION}-x86_64-unknown-linux-gnu.tar.gz"
-          [[ -f "$archive" && -f "$archive.sha256" ]]
-          read -r digest filename extra < "$archive.sha256"
-          [[ "$digest" =~ ^[0-9a-f]{64}$ && "$filename" == "$archive" && -z "$extra" ]]
-          [[ "$(wc -l < "$archive.sha256")" -eq 1 ]]
-          printf '%s  %s\n' "$digest" "$archive" | sha256sum --check --strict
+          mkdir verified
+          check_asset() {
+            local path="$1" archive digest filename extra
+            archive="${path##*/}"
+            [[ -f "$path" && -f "$path.sha256" ]]
+            read -r digest filename extra < "$path.sha256"
+            [[ "$digest" =~ ^[0-9a-f]{64}$ && "$filename" == "$archive" && -z "$extra" ]]
+            [[ "$(wc -l < "$path.sha256")" -eq 1 ]]
+            (cd "${path%/*}" && printf '%s  %s\n' "$digest" "$archive" | sha256sum --check --strict)
+            cp -- "$path" "$path.sha256" verified/
+          }
+          check_asset "rs/codex-relay-edge-${RS_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          for platform in windows-x64 linux-x64 linux-arm64; do
+            check_asset "orca/codex-relay-edge-orca-${ORCA_VERSION}-${platform}.zip"
+          done
 
-      - name: Publish both assets to GitHub Releases
-        working-directory: release-assets
+      - name: Publish the complete GitHub pre-release
+        working-directory: release-assets/verified
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.build.outputs.tag }}
-          VERSION: ${{ needs.build.outputs.version }}
+          TAG: ${{ needs.rs.outputs.tag }}
+          RS_VERSION: ${{ needs.rs.outputs.version }}
+          ORCA_VERSION: ${{ needs.orca.outputs.version }}
         run: |
           set -euo pipefail
-          archive="codex-relay-edge-${VERSION}-x86_64-unknown-linux-gnu.tar.gz"
           ref="refs/tags/$TAG"
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
           refs="$(git ls-remote --tags "$url" "$ref" "$ref^{}")"
@@ -123,6 +199,10 @@ jobs:
             echo 'The release tag does not point to the tested main commit.' >&2
             exit 1
           fi
-          gh release create "$TAG" "$archive" "$archive.sha256" --verify-tag \
+          gh release create "$TAG" ./* --verify-tag --draft --prerelease \
             --repo "$GITHUB_REPOSITORY" --title "Codex Relay Edge $TAG" \
-            --notes "Plugin $VERSION for Linux x86_64 GNU (glibc 2.34+). Verified by the package build and checksum gate. Requires Codex Proxy RS v3.68.0-rc.1 or newer."
+            --notes "RS $RS_VERSION (Linux x64) and Orca $ORCA_VERSION (Windows x64, Linux x64/arm64), with SHA-256 checksums. Orca native desktop lifecycle verification is separate from CI."
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '.assets[].name' | sort > ../uploaded-assets.txt
+          printf '%s\n' ./* | sed 's#^./##' | sort | diff -u - ../uploaded-assets.txt
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
