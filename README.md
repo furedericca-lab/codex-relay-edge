@@ -1,5 +1,7 @@
 # Codex Relay Edge
 
+**English** · [繁體中文](README.zh.md)
+
 Compress Codex traffic between your computer and your Codex Proxy RS server. Install the **RS plugin on the server** and the **Orca plugin on your computer**. If the server plugin is already enabled, skip to [Step 2](#2-install-the-orca-plugin-on-your-computer). No source build or separate Decision Service deployment is needed.
 
 ## Download
