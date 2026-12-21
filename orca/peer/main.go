@@ -41,6 +41,13 @@ func getCmd(r io.Reader) (Command, error) {
 }
 func main() {
 	args := os.Args[1:]
+	if len(args) > 0 && args[0] == "run" {
+		os.Exit(runCLI(args[1:]))
+	}
+	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
+		os.Stdout.WriteString(cliUsage)
+		return
+	}
 	if len(args) == 1 && args[0] == "session-serve" {
 		os.Exit(sessionServe())
 	}
@@ -68,6 +75,9 @@ func main() {
 	if !a.OK {
 		os.Exit(1)
 	}
+}
+func localHTTPServer(r *Relay) *http.Server {
+	return &http.Server{Handler: r, ReadHeaderTimeout: 8 * time.Second, ReadTimeout: 2 * time.Minute, IdleTimeout: 90 * time.Second, MaxHeaderBytes: 64 << 10}
 }
 func serve() int {
 	if !independent() {
@@ -98,7 +108,7 @@ func serve() int {
 	}
 	nonce := hex.EncodeToString(buf[:])
 	stop := make(chan struct{}, 1)
-	h := &http.Server{Handler: r, ReadHeaderTimeout: 8 * time.Second, ReadTimeout: 2 * time.Minute, IdleTimeout: 90 * time.Second, MaxHeaderBytes: 64 << 10}
+	h := localHTTPServer(r)
 	done := make(chan struct{})
 	go func() { _ = h.Serve(httpL); close(done) }()
 	go func() {

@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url'
 
 import {currentTarget} from './native.mjs'
 
-export const VERSION='0.1.0'
+export const VERSION='0.1.1'
 const here=path.dirname(fileURLToPath(import.meta.url))
 const profile='codex-relay.config.toml'
 const of=(code)=>Object.assign(new Error(code),{code})

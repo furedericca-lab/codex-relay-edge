@@ -2,7 +2,7 @@
 
 [English](README.md) · **繁體中文**
 
-壓縮你的電腦與 Codex Proxy RS 伺服器之間的 Codex 流量。**伺服器裝 RS 插件，電腦裝 Orca 插件。** 如果伺服器已經啟用 RS 插件，直接跳到[第 2 步](#2-在電腦安裝-orca-插件)。不必自行構建，也不需要另外部署 中轉服務。
+壓縮你的電腦與 Codex Proxy RS 伺服器之間的 Codex 流量。**伺服器裝 RS 插件，電腦裝 Orca 插件。** 如果伺服器已經啟用 RS 插件，直接跳到[第 2 步](#2-在電腦安裝-orca-插件)。在 WSL 或未安裝 Orca Desktop 的終端，請改用[同環境 CLI](orca/README.md#headless-cli)。目前可從原始碼構建；下方 0.2 Release 的 ZIP 不含 `run` 指令。
 
 ## 下載
 
@@ -52,7 +52,7 @@
 
 ## 2. 在電腦安裝 Orca 插件
 
-需要 **Orca Desktop v1.4.291 以上**，以及支援獨立命名設定檔的原生 Codex CLI。Linux 請先登入桌面並解鎖系統鑰匙圈。此版不支援 macOS、WSL 或遠端 SSH 工作區。
+需要 **Orca Desktop v1.4.291 以上**，以及支援獨立命名設定檔的原生 Codex CLI。Linux 請先登入桌面並解鎖系統鑰匙圈。桌面面板僅管理原生本機工作區。WSL 請在同一個發行版內啟動 Linux 中繼和 Codex，無須透過 Windows Orca。macOS 不在支援平台之列。
 
 1. 解壓符合平台的 ZIP，把 **`codex-relay-edge`** 資料夾放在固定位置。到 Orca 的 **Settings → Plugins → Development folders…**，加入含有 `orca-plugin.json` 的這個資料夾，再啟用插件。
 2. 在右側欄開啟 **Codex Relay Edge**，輸入 RS 的 HTTPS 對端網址及同一把**配對金鑰**。如果你用的是自訂模型金鑰環境變數或自訂 `CODEX_HOME`，首次安裝前先展開 **Codex 選用設定檔**，填入變數名稱或設定目錄的絕對路徑。
@@ -68,6 +68,10 @@
 **起停：**在面板按 **停止**關閉中繼，按 **啟動**恢復。電腦重開機後，需要從 Orca 再啟動。此預覽版設計上會在 Orca 退出後繼續運行；請完全退出 Orca，再從外部終端用 `codex --profile codex-relay` 發一個新請求，驗證自己電腦上的行為。若 `8792` 已被佔用，先排除衝突再透過這個設定檔發送請求。
 
 **移除：**在面板按兩次 **停止並移除本機設定**確認，再到 **Settings → Plugins** 移除開發資料夾。要停用伺服器端，則在 RS 管理介面停用插件。
+
+## WSL 與無桌面終端
+
+在此版本原始碼的 `orca/peer` 目錄執行 `go build -o codex-relay-peer .`，然後執行 `./codex-relay-peer run --remote https://YOUR-RS-HOST`。按提示輸入配對金鑰（不會回顯或存檔）。看到 **Ready** 後，在同一個系統或 WSL 發行版開第二個終端，沿用模型 API 金鑰，執行 `codex --profile codex-relay`。在第一個終端按 Ctrl+C 即可停止。不需變更 WSL 網路模式或系統代理；PowerShell、非互動啟動及移除見 [CLI 指南](orca/README.md#headless-cli)。
 
 ## 從原始碼構建（選用）
 

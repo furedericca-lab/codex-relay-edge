@@ -11,13 +11,14 @@ import {fileURLToPath} from 'node:url'
 import {createHash,randomBytes} from 'node:crypto'
 import zlib from 'node:zlib'
 import {nativeTarget} from '../plugin/native.mjs'
+import {VERSION} from '../plugin/worker.mjs'
 const packageRoot=process.argv[2]
 if(!packageRoot||process.platform!=='linux')throw Error('Pass an extracted Linux package in an isolated network namespace.')
 if((await fs.readFile('/proc/net/dev','utf8')).split('\n').some(l=>l.includes(':')&&!l.trim().startsWith('lo:')))throw Error('requires a test namespace with only loopback')
 const ctlDir=await fs.mkdtemp(path.join(os.tmpdir(),'relay-accept-')), run=path.join(ctlDir,'run'),home=path.join(ctlDir,'home');await fs.mkdir(run,{mode:0o700});await fs.mkdir(home,{mode:0o700})
 const ca=path.join(ctlDir,'test-ca.pem'),caKey=path.join(ctlDir,'tls.pem');execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-keyout',caKey,'-out',ca,'-subj','/CN=127.0.0.1','-addext','subjectAltName=IP:127.0.0.1','-days','1'],{stdio:'ignore'})
 const env={PATH:process.env.PATH,HOME:home,XDG_RUNTIME_DIR:run,SSL_CERT_FILE:ca,LANG:'C'},key=randomBytes(32).toString('hex'),model='Bearer '+randomBytes(12).toString('hex')
-const target=nativeTarget('linux',process.arch,env,os.release(),home);const bin=path.join(target.folder,target.name,'0.1.0',target.file)
+const target=nativeTarget('linux',process.arch,env,os.release(),home);const bin=path.join(target.folder,target.name,VERSION,target.file)
 const digest=b=>createHash('sha256').update(b).digest('hex')
 const info=JSON.parse(await fs.readFile(path.join(packageRoot,'bundle.json'),'utf8'))
 assert.equal(info.target,target.name);assert.equal(digest(await fs.readFile(path.join(packageRoot,'bin',target.file))),info.sha256)

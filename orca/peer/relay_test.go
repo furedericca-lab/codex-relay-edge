@@ -1,10 +1,13 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"encoding/pem"
+	"errors"
 	"fmt"
 	"github.com/klauspost/compress/zstd"
 	"io"
@@ -17,6 +20,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -350,9 +354,16 @@ func TestNativeCodexProfile(t *testing.T) {
 	if bin == "" {
 		t.Skip("set ORCA_CODEX_CLI to a local Codex executable")
 	}
-	var got int
+	var got atomic.Int32
+	var cut atomic.Bool
 	const word = "ORCA_FIXTURE_OK"
-	r, _ := relayTest(t, func(w http.ResponseWriter, q *http.Request) {
+	r, rs := relayTest(t, func(w http.ResponseWriter, q *http.Request) {
+		if q.Method == "HEAD" && q.URL.Path == "/v1/compress/models" && q.Header.Get("X-Relay-Key") == fixtureKey && q.Header.Get("Authorization") == "" {
+			w.Header().Set("X-Relay-Codec", codec)
+			w.Header().Set("X-Relay-Hit", "0")
+			w.WriteHeader(204)
+			return
+		}
 		if q.URL.Path != "/v1/compress/responses" || q.Header.Get("Authorization") != "Bearer only-model-key" || q.Header.Get("X-Relay-Key") != fixtureKey {
 			http.Error(w, "bad fixture request", 400)
 			return
@@ -368,7 +379,7 @@ func TestNativeCodexProfile(t *testing.T) {
 		if q.Header.Get("X-Relay-Id") != digest(p) {
 			t.Error("digest")
 		}
-		got++
+		got.Add(1)
 		setOut(w, "text/event-stream")
 		var out bytes.Buffer
 		add := func(event string, x any) {
@@ -381,26 +392,46 @@ func TestNativeCodexProfile(t *testing.T) {
 		add("response.output_text.delta", map[string]any{"type": "response.output_text.delta", "item_id": "msg_1", "output_index": 0, "content_index": 0, "delta": word})
 		add("response.output_item.done", map[string]any{"type": "response.output_item.done", "output_index": 0, "item": item})
 		add("response.completed", map[string]any{"type": "response.completed", "response": map[string]any{"id": "resp_1", "status": "completed", "output": []any{item}, "usage": map[string]int{"input_tokens": 1, "output_tokens": 1, "total_tokens": 2}}})
-		w.Write(zipped(t, out.Bytes(), dictionary(p)))
+		frame := zipped(t, out.Bytes(), dictionary(p))
+		if cut.Load() {
+			frame = frame[:len(frame)-2]
+		}
+		w.Write(frame)
 	})
-	l, e := net.Listen("tcp4", localAddr)
-	if e != nil {
-		t.Fatal("dedicated fixture port unavailable")
-	}
-	srv := &http.Server{Handler: r}
-	go srv.Serve(l)
-	defer srv.Close()
 	home := t.TempDir()
-	const prof = `model_provider = "codex_relay_edge"
-[model_providers.codex_relay_edge]
-name = "Codex Relay Edge"
-base_url = "http://127.0.0.1:8792/v1/compress"
-wire_api = "responses"
-supports_websockets = false
-env_key = "ORCA_FIXTURE_MODEL"
-`
-	if e := os.WriteFile(filepath.Join(home, "codex-relay.config.toml"), []byte(prof), 0600); e != nil {
-		t.Fatal(e)
+	if peer := os.Getenv("ORCA_TEST_HEADLESS_PEER"); peer != "" {
+		ca := filepath.Join(t.TempDir(), "loopback-ca.pem")
+		if e := os.WriteFile(ca, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: rs.Certificate().Raw}), 0600); e != nil {
+			t.Fatal(e)
+		}
+		lifecycle, cancel := context.WithTimeout(context.Background(), 35*time.Second)
+		defer cancel()
+		child := exec.CommandContext(lifecycle, peer, "run", "--remote", rs.URL, "--key-stdin", "--model-env", "ORCA_FIXTURE_MODEL")
+		child.Env = []string{"CODEX_HOME=" + home, "HOME=" + home, "SSL_CERT_FILE=" + ca, "NO_PROXY=*"}
+		child.Stdin = strings.NewReader(fixtureKey + "\n")
+		pipe, e := child.StderrPipe()
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e = child.Start(); e != nil {
+			t.Fatal(e)
+		}
+		defer func() { cancel(); _ = child.Wait() }()
+		line, e := bufio.NewReader(pipe).ReadString('\n')
+		if e != nil || !strings.HasPrefix(line, "Ready on http://"+localAddr+"/") {
+			t.Fatal("actual headless peer did not report ready")
+		}
+	} else {
+		l, e := net.Listen("tcp4", localAddr)
+		if e != nil {
+			t.Fatal("dedicated fixture port unavailable")
+		}
+		srv := &http.Server{Handler: r}
+		go srv.Serve(l)
+		defer srv.Close()
+		if e := cliProfile(home, "ORCA_FIXTURE_MODEL"); e != nil {
+			t.Fatal(e)
+		}
 	}
 	if e := os.WriteFile(filepath.Join(home, "config.toml"), []byte("model = \"fixture\"\n"), 0600); e != nil {
 		t.Fatal(e)
@@ -428,11 +459,30 @@ env_key = "ORCA_FIXTURE_MODEL"
 	cmd.Env = []string{"HOME=" + home, "CODEX_HOME=" + home, "PATH=" + os.Getenv("PATH"), "ORCA_FIXTURE_MODEL=only-model-key", "NO_PROXY=localhost,127.0.0.1", "HTTP_PROXY=http://127.0.0.1:1", "HTTPS_PROXY=http://127.0.0.1:1", "DISABLE_TELEMETRY=1"}
 	log, e := cmd.CombinedOutput()
 	ans, _ := os.ReadFile(out)
-	if e != nil || strings.TrimSpace(string(ans)) != word || got != 1 {
-		t.Fatalf("codex=%v fixture-calls=%d output=%s", e, got, strings.ReplaceAll(string(log), "only-model-key", "[fixture]"))
+	if e != nil || strings.TrimSpace(string(ans)) != word || got.Load() != 1 {
+		t.Fatalf("codex=%v fixture-calls=%d output=%s", e, got.Load(), strings.ReplaceAll(string(log), "only-model-key", "[fixture]"))
 	}
 	sum := sha256.Sum256(ans)
 	t.Logf("stock Codex: one HTTPS fixture request via local relay; final output digest %x", sum)
+	if os.Getenv("ORCA_TEST_HEADLESS_PEER") != "" && os.Getenv("ORCA_TEST_LOOPBACK_NAMESPACE") == "1" {
+		cut.Store(true)
+		badArgs := append([]string(nil), args[:len(args)-1]...)
+		for i, v := range badArgs {
+			if v == out {
+				badArgs[i] = out + "-interrupted"
+			}
+		}
+		badArgs = append(badArgs, "--json", "-c", "model_providers.codex_relay_edge.stream_max_retries=0", "-c", "model_providers.codex_relay_edge.request_max_retries=0", "Reply once without using tools.")
+		interrupted := exec.CommandContext(ctx, bin, badArgs...)
+		interrupted.Dir = home
+		interrupted.Env = cmd.Env
+		detail, err := interrupted.CombinedOutput()
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) || ctx.Err() != nil || got.Load() < 2 || bytes.Contains(detail, []byte(`"type":"turn.completed"`)) || !bytes.Contains(detail, []byte(`"type":"turn.failed"`)) {
+			t.Fatalf("stock Codex cut rejection: err=%v calls=%d output=%s", err, got.Load(), strings.ReplaceAll(string(detail), "only-model-key", "[fixture]"))
+		}
+		t.Logf("stock Codex rejected the damaged zstd frame: exit %d and turn.failed; no turn.completed", exit.ExitCode())
+	}
 }
 
 func TestOversizeDownloadRespectsReceiverCache(t *testing.T) {

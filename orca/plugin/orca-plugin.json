@@ -3,7 +3,7 @@
   "execution": "trusted-worker",
   "id": "codex-relay-edge",
   "name": "Codex Relay Edge",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A Windows and Linux control panel for a private, detachable Codex compression relay.",
   "engines": {
     "orca": ">=1.4.291"

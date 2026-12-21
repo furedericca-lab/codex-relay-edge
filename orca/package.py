@@ -12,8 +12,8 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "0.1.0"
-MODS = ("github.com/Microsoft/go-winio", "github.com/klauspost/compress", "golang.org/x/sys")
+VERSION = "0.1.1"
+MODS = ("github.com/Microsoft/go-winio", "github.com/klauspost/compress", "golang.org/x/sys", "golang.org/x/term")
 
 def main():
     p = argparse.ArgumentParser()
