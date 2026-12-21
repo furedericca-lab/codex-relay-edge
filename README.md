@@ -2,7 +2,7 @@
 
 **English** · [Traditional Chinese](README.zh.md)
 
-Compress Codex traffic between your computer and your Codex Proxy RS server. Install the **RS plugin on the server** and the **Orca plugin on your computer**. If the server plugin is already enabled, skip to [Step 2](#2-install-the-orca-plugin-on-your-computer). No source build or separate relay service deployment is needed.
+Compress Codex traffic between your computer and your Codex Proxy RS server. Install the **RS plugin on the server** and the **Orca plugin on your computer**. If the server plugin is already enabled, skip to [Step 2](#2-install-the-orca-plugin-on-your-computer). For Codex in WSL or a terminal without Orca Desktop, use the [same-environment CLI](orca/README.md#headless-cli). It is in the source tree; the 0.2 release ZIPs below do not contain the `run` command.
 
 ## Download
 
@@ -49,7 +49,7 @@ Requires Codex Proxy RS **v3.68.0-rc.1 or later compatible stable releases**, on
 
 ## 2. Install the Orca plugin on your computer
 
-Requires **Orca Desktop v1.4.291+** and a native Codex CLI that supports standalone named profiles. On Linux, use a desktop session with its system keyring unlocked. macOS, WSL and remote SSH workspaces are outside this release’s scope.
+Requires **Orca Desktop v1.4.291+** and a native Codex CLI that supports standalone named profiles. On Linux, use a desktop session with its system keyring unlocked. This desktop panel starts Codex in native workspaces only. A WSL distribution runs its own Linux peer via the [headless CLI](orca/README.md#headless-cli); it does not connect through Windows Orca. macOS is outside the project’s platform targets.
 
 1. Extract the ZIP for your OS and keep the extracted **`codex-relay-edge`** folder somewhere permanent. In Orca, go to **Settings → Plugins → Development folders…**, add that folder (the one containing `orca-plugin.json`), then enable the plugin.
 2. Open **Codex Relay Edge** in the right sidebar. Enter the RS HTTPS endpoint and the matching **pair key**. Before installing, expand **Optional Codex profile** if you need to use a custom model-key environment variable **name** or an existing custom `CODEX_HOME` (use its absolute path).
@@ -65,6 +65,10 @@ Requires **Orca Desktop v1.4.291+** and a native Codex CLI that supports standal
 **Start and stop:** Use **Stop** to stop the relay and **Start** to start it again. After a reboot, start it from Orca. This preview is designed to keep the relay running when Orca exits; verify it on your desktop with a fresh `codex --profile codex-relay` request after fully quitting Orca. If port `8792` is occupied, resolve the conflict before sending requests through the profile.
 
 **Uninstall:** In Orca, click **Stop and remove local settings** twice to confirm, then remove the development folder from **Settings → Plugins**. To remove the server side, disable it in the RS admin.
+
+## WSL and headless terminals
+
+From `orca/peer` in this source checkout, run `go build -o codex-relay-peer .`, then `./codex-relay-peer run --remote https://YOUR-RS-HOST`. Enter the pairing key at the hidden prompt. When it prints **Ready**, open a second terminal in the same OS or WSL distribution and run `codex --profile codex-relay` with your usual model API key. Ctrl+C in the first terminal stops the relay. The [CLI guide](orca/README.md#headless-cli) covers PowerShell, noninteractive startup and removal.
 
 ## Build from source (optional)
 
