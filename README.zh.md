@@ -2,23 +2,23 @@
 
 [English](README.md) · **繁體中文**
 
-壓縮你的電腦與 Codex Proxy RS 伺服器之間的 Codex 流量。**伺服器裝 RS 插件，電腦裝 Orca 插件。** 如果伺服器已經啟用 RS 插件，直接跳到[第 2 步](#2-在電腦安裝-orca-插件)。不必自行構建，也不需要另外部署 中轉服務。
+壓縮你的電腦與 Codex Proxy RS 伺服器之間的 Codex 流量。**伺服器裝 RS 插件，電腦裝 Orca 插件。** 如果伺服器已經啟用 RS 插件，直接跳到[第 2 步](#2-在電腦安裝-orca-插件)。在 WSL 或未安裝 Orca Desktop 的終端，請改用[同環境 CLI](https://github.com/furedericca-lab/codex-relay-edge/blob/main/orca/README.md#headless-cli)。下方 Orca 0.1.1 ZIP 已包含 `run` 指令。
 
 ## 下載
 
-到 [Release 0.2](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/0.2) 下載對應的安裝包。RS 插件版本是 **0.2.0**，Orca 插件版本是 **0.1.0**。
+到 [Release Orca 0.1.1](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.1.1) 下載對應的安裝包。RS 插件版本是 **0.2.0**，Orca 插件版本是 **0.1.1**。如果 RS 已經在跑 0.2.0，只需下載 Orca ZIP。
 
 | 安裝位置 | 平台 | 安裝包 | 校驗檔 |
 | --- | --- | --- | --- |
-| RS 伺服器 | Linux x64 | [下載 TAR.GZ](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz.sha256) |
-| Orca 桌面端 | Windows x64 | [下載 ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-orca-0.1.0-windows-x64.zip) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-orca-0.1.0-windows-x64.zip.sha256) |
-| Orca 桌面端 | Linux x64 | [下載 ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-orca-0.1.0-linux-x64.zip) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-orca-0.1.0-linux-x64.zip.sha256) |
-| Orca 桌面端 | Linux ARM64 | [下載 ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-orca-0.1.0-linux-arm64.zip) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/0.2/codex-relay-edge-orca-0.1.0-linux-arm64.zip.sha256) |
+| RS 伺服器 | Linux x64 | [下載 TAR.GZ](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.1.1/codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.1.1/codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz.sha256) |
+| Orca／中繼 CLI | Windows x64 | [下載 ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.1.1/codex-relay-edge-orca-0.1.1-windows-x64.zip) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.1.1/codex-relay-edge-orca-0.1.1-windows-x64.zip.sha256) |
+| Orca／中繼 CLI | Linux x64 | [下載 ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.1.1/codex-relay-edge-orca-0.1.1-linux-x64.zip) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.1.1/codex-relay-edge-orca-0.1.1-linux-x64.zip.sha256) |
+| Orca／中繼 CLI | Linux ARM64 | [下載 ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.1.1/codex-relay-edge-orca-0.1.1-linux-arm64.zip) | [SHA-256](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.1.1/codex-relay-edge-orca-0.1.1-linux-arm64.zip.sha256) |
 
 請下載 **Assets** 裡上面列出的安裝包。GitHub 自動附上的 **Source code** 壓縮檔不含可安裝的插件。
 
 - **Linux**：把安裝包和校驗檔放在同一資料夾。RS 用 `sha256sum -c codex-relay-edge-0.2.0-x86_64-unknown-linux-gnu.tar.gz.sha256` 驗證；Orca 請換成對應 ZIP 的 `.sha256` 檔名。
-- **Windows**：在 PowerShell 執行 `Get-FileHash .\codex-relay-edge-orca-0.1.0-windows-x64.zip -Algorithm SHA256`，把輸出的雜湊和對應校驗檔比對。
+- **Windows**：在 PowerShell 執行 `Get-FileHash .\codex-relay-edge-orca-0.1.1-windows-x64.zip -Algorithm SHA256`，把輸出的雜湊和對應校驗檔比對。
 
 ## 中繼功能
 
@@ -52,7 +52,7 @@
 
 ## 2. 在電腦安裝 Orca 插件
 
-需要 **Orca Desktop v1.4.291 以上**，以及支援獨立命名設定檔的原生 Codex CLI。Linux 請先登入桌面並解鎖系統鑰匙圈。此版不支援 macOS、WSL 或遠端 SSH 工作區。
+需要 **Orca Desktop v1.4.291 以上**，以及支援獨立命名設定檔的原生 Codex CLI。Linux 請先登入桌面並解鎖系統鑰匙圈。桌面面板僅管理原生本機工作區。WSL 請在同一個發行版內啟動 Linux 中繼和 Codex，無須透過 Windows Orca。macOS 不在支援平台之列。
 
 1. 解壓符合平台的 ZIP，把 **`codex-relay-edge`** 資料夾放在固定位置。到 Orca 的 **Settings → Plugins → Development folders…**，加入含有 `orca-plugin.json` 的這個資料夾，再啟用插件。
 2. 在右側欄開啟 **Codex Relay Edge**，輸入 RS 的 HTTPS 對端網址及同一把**配對金鑰**。如果你用的是自訂模型金鑰環境變數或自訂 `CODEX_HOME`，首次安裝前先展開 **Codex 選用設定檔**，填入變數名稱或設定目錄的絕對路徑。
@@ -69,6 +69,10 @@
 
 **移除：**在面板按兩次 **停止並移除本機設定**確認，再到 **Settings → Plugins** 移除開發資料夾。要停用伺服器端，則在 RS 管理介面停用插件。
 
+## WSL 與無桌面終端
+
+下載上方對應架構的 0.1.1 ZIP。WSL 請選發行版架構對應的 Linux ZIP，不用 Windows ZIP。在 Codex 所在的同一個環境解壓，進入 `codex-relay-edge/bin`，執行 `./codex-relay-peer run --remote https://YOUR-RS-HOST`。如果解壓後沒有執行權限，先執行 `chmod u+x codex-relay-peer`。按提示輸入配對金鑰（不會回顯或存檔）。看到 **Ready** 後，在同一個系統或 WSL 發行版開第二個終端，沿用模型 API 金鑰，執行 `codex --profile codex-relay`。在第一個終端按 Ctrl+C 即可停止。不需變更 WSL 網路模式或系統代理；PowerShell、非互動啟動及移除見 [CLI 指南](https://github.com/furedericca-lab/codex-relay-edge/blob/main/orca/README.md#headless-cli)。
+
 ## 從原始碼構建（選用）
 
 **RS：**在 Linux x64 安裝 Rust 1.99.1、C 編譯器、Git、Python 3 和 binutils。打包腳本會執行 Rust 測試並驗證產物的 glibc 相容性。
@@ -84,4 +88,4 @@ RS_SRC=/tmp/rs-release ./scripts/package.sh
 python3 orca/package.py --target linux-x64
 ```
 
-安裝包與校驗檔會寫到 `dist/`。維護者可以在 `main` 手動執行 [Release RS and Orca](https://github.com/furedericca-lab/codex-relay-edge/actions/workflows/release.yml)，填入與 RS 版本相符的 tag（例如 RS `0.2.0` 用 `0.2`）。兩端構建都通過才會發佈預覽版；只想構建、不發佈時，取消勾選 **Publish to GitHub Releases**。
+安裝包與校驗檔會寫到 `dist/`。維護者可以在 `main` 手動執行 [Release RS and Orca](https://github.com/furedericca-lab/codex-relay-edge/actions/workflows/release.yml)，填入對應 RS 版本的數字 tag（如 `0.2`），或對應 Orca 版本的 tag（如 `orca-0.1.1`）。兩端構建都通過才會發佈，預設為正式版；只想構建、不發佈時，取消勾選 **Publish to GitHub Releases**。
