@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Numeric RS tag (e.g. 0.2) or Orca tag (e.g. orca-0.2.0)'
+        description: 'Tag matching both manifests (e.g. orca-0.2.7 or 0.2.7)'
         required: true
         type: string
       publish:
@@ -42,7 +42,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: Check tag against the manifest
+      - name: Check release tag and both plugin versions
         id: metadata
         env:
           INPUT_TAG: ${{ inputs.tag }}
@@ -52,15 +52,19 @@ jobs:
           rs_pattern="^${number}\.${number}(\.${number})?$"
           orca_pattern="^orca-${number}\.${number}\.${number}$"
           version="$(python3 -c 'import json; print(json.load(open("plugin.json"))["version"])')"
+          orca_version="$(python3 -c 'import json; print(json.load(open("orca/plugin/orca-plugin.json"))["version"])')"
+          if [[ "$version" != "$orca_version" ]]; then
+            echo "::error::Version mismatch: RS $version, Orca $orca_version. Align both manifests before releasing."
+            exit 1
+          fi
           if [[ ${#INPUT_TAG} -gt 40 ]]; then
             echo 'Release tag is too long.' >&2
             exit 1
           fi
           case "$INPUT_TAG" in
             orca-*)
-              orca_version="$(python3 -c 'import json; print(json.load(open("orca/plugin/orca-plugin.json"))["version"])')"
               if [[ ! "$INPUT_TAG" =~ $orca_pattern || "$INPUT_TAG" != "orca-$orca_version" ]]; then
-                echo 'Use orca- followed by the exact Orca manifest version.' >&2
+                echo "::error::Expected tag orca-$orca_version."
                 exit 1
               fi
               ;;

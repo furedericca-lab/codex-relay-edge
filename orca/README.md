@@ -2,9 +2,9 @@
 
 [English overview](../README.md) · [Chinese overview](../README.zh.md) · [Build the ZIP](#build-and-verification)
 
-Download the [Orca 0.2.5 ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.5) for your platform. One local gateway serves all connected conversations.
+Download the [Orca 0.2.7 ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.7) for your platform. One local gateway serves all connected conversations.
 
-For **0.2.6** build both packages and follow [trusted first pairing](../README.md#optional-protect-traffic-inside-https). Keep the saved endpoint and click **驗證並啟用加密連線** for an unpinned relay key. A fresh installation can instead enter the relay key and choose **用 relay-key 配對並啟用加密**. Only use this option with a private random key on a trusted network. RS must explicitly allow first pairing. Disable that option after onboarding. Published 0.2.5 packages still require manual provisioning.
+Install **RS and Orca 0.2.7** and follow [trusted first pairing](../README.md#optional-protect-traffic-inside-https). Keep the saved endpoint and click **驗證並啟用加密連線** for an unpinned relay key. A fresh installation can instead enter the relay key and choose **用 relay-key 配對並啟用加密**. Only use this option with a private random key on a trusted network. RS must explicitly allow first pairing. Disable that option after onboarding.
 
 The `cre3.` pairing key is stored in Windows Credential Manager or Linux Secret Service. The gateway can reconnect after restart without another click once the vault is available.
 
@@ -74,7 +74,7 @@ After the initial panel setup, wait for active replies to finish. Press **Stop P
 Description=Codex Relay Edge local gateway
 
 [Service]
-ExecStart=%h/.local/share/codex-relay-edge/linux-x64/0.2.6/codex-relay-peer gateway
+ExecStart=%h/.local/share/codex-relay-edge/linux-x64/0.2.7/codex-relay-peer gateway
 Restart=always
 RestartSec=2
 UMask=0077
@@ -95,7 +95,7 @@ This starts with the user manager; it does not boot WSL. **Stop Process** stops 
 
 **Windows:** For an optional per-user logon task, use these separate fields:
 
-- Program: `%LOCALAPPDATA%\CodexRelayEdge\windows-x64\0.2.6\codex-relay-peer.exe` (resolve the absolute path for the current account).
+- Program: `%LOCALAPPDATA%\CodexRelayEdge\windows-x64\0.2.7\codex-relay-peer.exe` (resolve the absolute path for the current account).
 - Arguments: `gateway`. Do not put the pairing key in the task.
 
 ### 2. Point the default provider at the local gateway

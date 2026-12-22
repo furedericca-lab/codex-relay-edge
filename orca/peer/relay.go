@@ -21,7 +21,7 @@ import (
 	"github.com/klauspost/compress/zstd"
 )
 
-const version = "0.2.6"
+const version = "0.2.7"
 const codec = "zstd-r1"
 const bodyLimit = 16 << 20
 const window = 96 << 10

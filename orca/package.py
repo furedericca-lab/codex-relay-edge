@@ -12,7 +12,7 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "0.2.6"
+VERSION = json.loads((ROOT / "plugin" / "orca-plugin.json").read_text())["version"]
 MODS = ("github.com/zalando/go-keyring","github.com/godbus/dbus/v5","github.com/danieljoos/wincred","github.com/breml/rootcerts","github.com/cloudflare/circl","github.com/flynn/noise","golang.org/x/crypto","github.com/Microsoft/go-winio", "github.com/klauspost/compress", "golang.org/x/sys", "golang.org/x/term")
 
 def main():
