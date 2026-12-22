@@ -2,9 +2,9 @@
 
 [English overview](../README.md) · [Chinese overview](../README.zh.md) · [Build the ZIP](#build-and-verification)
 
-Download the [Orca 0.2.7 ZIP](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.7) for your platform. One local gateway serves all connected conversations.
+Download the [Orca ZIP](../README.md#packages) for your platform. One local gateway serves all connected conversations.
 
-Install **RS and Orca 0.2.7** and follow [trusted first pairing](../README.md#optional-protect-traffic-inside-https). Keep the saved endpoint and click **驗證並啟用加密連線** for an unpinned relay key. A fresh installation can instead enter the relay key and choose **用 relay-key 配對並啟用加密**. Only use this option with a private random key on a trusted network. RS must explicitly allow first pairing. Disable that option after onboarding.
+Install **RS and Orca 0.2.8** and follow [trusted first pairing](../README.md#optional-protect-traffic-inside-https). Use **配對並啟用加密** with a new relay key or leave the field blank to use the saved unpinned key at the same endpoint. A new key takes priority. Changing the endpoint requires its own key. The paired status replaces this button until you edit the endpoint or enter another relay key. Use only a private random key on a trusted network. RS must explicitly allow first pairing. Disable that option after onboarding.
 
 The `cre3.` pairing key is stored in Windows Credential Manager or Linux Secret Service. The gateway can reconnect after restart without another click once the vault is available.
 
@@ -23,8 +23,8 @@ The panel uses Traditional Chinese. Control names below are English translations
 1. Use Orca Desktop **v1.4.291+**, a Codex CLI with named profile support and a configured [RS plugin](../README.md#1-install-the-rs-plugin-on-your-server). Choose the [matching Orca ZIP for your platform](../README.md#packages) and extract it to a permanent location.
 2. Open **Settings → Plugins → Development folders…**, add the extracted folder containing `orca-plugin.json`, review the worker permissions and enable the plugin. Do not load the unbuilt `orca/plugin` directory.
 3. In **Codex Relay Edge → Connection Settings**, enter your **RS Endpoint** (`https://YOUR-RS-HOST` or `https://YOUR-RS-HOST/v1/compress`). In **Pairing Key**, use the RS `relay-key` for ordinary compression or trusted first pairing. Manual `cre3.` values remain supported. Do not enter your model API key.
-4. If needed, expand **Codex Profile** before the first start. Enter the **name** of your model key environment variable (default `OPENAI_API_KEY`) and your absolute `CODEX_HOME` if nonstandard. Choose **用 relay-key 配對並啟用加密** for trusted first pairing or **Save and Start** otherwise. The panel creates `codex-relay.config.toml` in that home without replacing an edited profile.
-5. If the verified RS policy requires encryption, select **Enable encrypted connection** once. No activation is needed when it is off.
+4. If needed, expand **Codex Profile** before the first start. Enter the **name** of your model key environment variable (default `OPENAI_API_KEY`) and your absolute `CODEX_HOME` if nonstandard. Choose **配對並啟用加密** for trusted first pairing or **Save and Start** otherwise. The panel creates `codex-relay.config.toml` in that home without replacing an edited profile.
+5. For a manual `cre3.` credential, save it first and choose **配對並啟用加密** if prompted. No activation is needed with RS encryption off.
 6. With your model API key available in the launch environment, choose **Open Codex with Dedicated Profile** in a local workspace or run `codex --profile codex-relay`. Send a short message. **Test Endpoint** checks the pairing key only; a streamed answer and **Completed** in **Recent Activity** verify the model request.
 
 The first successful setup enables compression for the dedicated profile. To resume an existing conversation through that profile, use `codex resume --profile codex-relay`. The regular `codex` command still uses your default provider.
@@ -74,7 +74,7 @@ After the initial panel setup, wait for active replies to finish. Press **Stop P
 Description=Codex Relay Edge local gateway
 
 [Service]
-ExecStart=%h/.local/share/codex-relay-edge/linux-x64/0.2.7/codex-relay-peer gateway
+ExecStart=%h/.local/share/codex-relay-edge/linux-x64/0.2.8/codex-relay-peer gateway
 Restart=always
 RestartSec=2
 UMask=0077
@@ -95,7 +95,7 @@ This starts with the user manager; it does not boot WSL. **Stop Process** stops 
 
 **Windows:** For an optional per-user logon task, use these separate fields:
 
-- Program: `%LOCALAPPDATA%\CodexRelayEdge\windows-x64\0.2.7\codex-relay-peer.exe` (resolve the absolute path for the current account).
+- Program: `%LOCALAPPDATA%\CodexRelayEdge\windows-x64\0.2.8\codex-relay-peer.exe` (resolve the absolute path for the current account).
 - Arguments: `gateway`. Do not put the pairing key in the task.
 
 ### 2. Point the default provider at the local gateway

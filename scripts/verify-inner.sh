@@ -3,8 +3,8 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
-export RELAY_TEST_PACKAGE="${RELAY_TEST_PACKAGE:-$ROOT/dist/codex-relay-edge-0.2.7-x86_64-unknown-linux-gnu.tar.gz}"
-export RELAY_ORCA_ZIP="${RELAY_ORCA_ZIP:-$ROOT/dist/codex-relay-edge-orca-0.2.7-linux-x64.zip}"
+export RELAY_TEST_PACKAGE="${RELAY_TEST_PACKAGE:-$ROOT/dist/codex-relay-edge-0.2.8-x86_64-unknown-linux-gnu.tar.gz}"
+export RELAY_ORCA_ZIP="${RELAY_ORCA_ZIP:-$ROOT/dist/codex-relay-edge-orca-0.2.8-linux-x64.zip}"
 go_lab() { (cd "$ROOT/orca/peer"; go test -count=1 -v -run "$1" . "${@:2}"); }
 pkg() { test -f "$RELAY_TEST_PACKAGE" || { echo "Build RS plugin archive or set RELAY_TEST_PACKAGE" >&2;exit 1; }; }
 case "${1:-quick}" in

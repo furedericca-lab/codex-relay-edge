@@ -2,22 +2,22 @@
 
 **English** · [Traditional Chinese](README.zh.md)
 
-**Source: RS 0.2.7 · Orca 0.2.7**
+**Source: RS 0.2.8 · Orca 0.2.8**
 
 Codex Relay Edge compresses Codex requests and streamed responses between your computer and Codex Proxy RS. Switch compression on or off in Orca without interrupting a reply. If the RS plugin is already enabled, [start with the client](#2-install-the-orca-plugin-on-your-computer).
 
 ## Packages
 
-**Download [RS and Orca 0.2.7](https://github.com/furedericca-lab/codex-relay-edge/releases/tag/orca-0.2.7).** No build is required. This release supports [trusted first pairing](#optional-protect-traffic-inside-https) and fixes encrypted startup in the stock RS container. The Orca ZIP includes the desktop panel and the [headless CLI](#wsl-and-headless-terminals). In WSL, use the Linux ZIP for your distribution's architecture.
+Find published builds on [GitHub Releases](https://github.com/furedericca-lab/codex-relay-edge/releases). The 0.2.8 package links below become available when the release is published. The Orca ZIP includes the desktop panel and the [headless CLI](#wsl-and-headless-terminals). In WSL, use the Linux ZIP for your distribution's architecture.
 
 | Install on | Platform | Package |
 | --- | --- | --- |
-| RS server | Linux x64 | [codex-relay-edge-0.2.7-x86_64-unknown-linux-gnu.tar.gz](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.7/codex-relay-edge-0.2.7-x86_64-unknown-linux-gnu.tar.gz) |
-| Orca / CLI | Windows x64 | [codex-relay-edge-orca-0.2.7-windows-x64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.7/codex-relay-edge-orca-0.2.7-windows-x64.zip) |
-| Orca / CLI | Linux x64 | [codex-relay-edge-orca-0.2.7-linux-x64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.7/codex-relay-edge-orca-0.2.7-linux-x64.zip) |
-| Orca / CLI | Linux ARM64 | [codex-relay-edge-orca-0.2.7-linux-arm64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.7/codex-relay-edge-orca-0.2.7-linux-arm64.zip) |
+| RS server | Linux x64 | [codex-relay-edge-0.2.8-x86_64-unknown-linux-gnu.tar.gz](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.8/codex-relay-edge-0.2.8-x86_64-unknown-linux-gnu.tar.gz) |
+| Orca / CLI | Windows x64 | [codex-relay-edge-orca-0.2.8-windows-x64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.8/codex-relay-edge-orca-0.2.8-windows-x64.zip) |
+| Orca / CLI | Linux x64 | [codex-relay-edge-orca-0.2.8-linux-x64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.8/codex-relay-edge-orca-0.2.8-linux-x64.zip) |
+| Orca / CLI | Linux ARM64 | [codex-relay-edge-orca-0.2.8-linux-arm64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.8/codex-relay-edge-orca-0.2.8-linux-arm64.zip) |
 
-Download the matching `.sha256` from the same release. For the published Linux x64 client, run `sha256sum -c codex-relay-edge-orca-0.2.7-linux-x64.zip.sha256`. On Windows, run `Get-FileHash .\codex-relay-edge-orca-0.2.7-windows-x64.zip -Algorithm SHA256` and compare the digest. For a source build, use its generated checksum.
+Download the matching `.sha256` from the same release. For the published Linux x64 client, run `sha256sum -c codex-relay-edge-orca-0.2.8-linux-x64.zip.sha256`. On Windows, run `Get-FileHash .\codex-relay-edge-orca-0.2.8-windows-x64.zip -Algorithm SHA256` and compare the digest. For a source build, use its generated checksum.
 
 ## 1. Install the RS plugin on your server
 
@@ -34,12 +34,12 @@ Requirements: Codex Proxy RS **v3.68.0-rc.1+**, Linux x64 and **glibc 2.34+**.
 
 **Off is the default.** Leave it off to keep using the existing RS URL, relay key, compression and HTTPS. Existing clients do not need to change their settings.
 
-**RS 0.2.7 container storage.** New installations in the stock RS container store pairing and replay state in `/app/.runtime/data/codex-relay-edge` on the persistent data volume. Keep the volume across upgrades. Do not change permissions on `/app`. An explicit `inner-state-dir`, `XDG_STATE_HOME`, or an existing account state directory takes precedence, in that order. The plugin never copies or migrates identities.
+**RS 0.2.8 container storage.** New installations in the stock RS container store pairing and replay state in `/app/.runtime/data/codex-relay-edge` on the persistent data volume. Keep the volume across upgrades. Do not change permissions on `/app`. An explicit `inner-state-dir`, `XDG_STATE_HOME`, or an existing account state directory takes precedence, in that order. The plugin never copies or migrates identities.
 
-**Trusted first pairing (0.2.7).** Use a unique, high-entropy `relay-key` known only to trusted participants. Ordinary relay traffic exposes it to the HTTPS terminator. If the path was not trusted, rotate the key before enabling this option and keep ordinary traffic stopped.
+**Trusted first pairing (0.2.8).** Use a unique, high-entropy `relay-key` known only to trusted participants. Ordinary relay traffic exposes it to the HTTPS terminator. If the path was not trusted, rotate the key before enabling this option and keep ordinary traffic stopped.
 
 1. Pause model traffic and upgrade the server and clients. In **Plugins → Codex Relay Edge → Settings**, choose **Standard** or **Forward Secrecy** and enable **信任 relay-key 進行首次配對**. Save together. RS creates a separate random pairing identity in its private state directory or reuses the existing one. Back up that directory securely.
-2. With a saved ordinary key and no legacy origin pin, click **驗證並啟用加密連線** in Orca. For a new connection, enter the endpoint and `relay-key` and choose **用 relay-key 配對並啟用加密**. No terminal, additional listener or copy of the private pairing key is needed.
+2. In Orca, choose **配對並啟用加密**. Leave the key blank to use the saved relay key at the same endpoint (no legacy origin pin). A newly entered relay key takes priority. For a new or changed endpoint, enter its own relay key. Once paired, the panel shows **已配對 · 標準加密** or **已配對 · 前向保密** instead of the button.
 3. Verify the protected tier with a short request. Turn off **信任 relay-key 進行首次配對** after onboarding. While enabled, *every* holder of the relay key can enroll. Disabling it or rotating the relay key does not revoke enrolled devices.
 
 The same HTTPS endpoint carries two bounded Noise NNpsk0 exchanges. The first uses HMAC-SHA256 keyed by the relay key over the bootstrap label `codex-relay-edge/bootstrap/1` as its PSK and that label as its prologue. It returns the separate pairing credential only inside the encrypted reply. The second authenticates the active tier using that credential. No bootstrap credential goes in an HTTP header. The gateway probes the protected route before saving the connection to the system vault.
@@ -59,8 +59,8 @@ A request already sent cannot be recalled by changing the server policy. When sw
 Run Orca Desktop **v1.4.291+** and a Codex CLI with named profiles in the same environment. For WSL, run Linux Orca and Codex in the same distribution. The panel uses Traditional Chinese; this guide gives the controls in English.
 
 1. Download the [Orca ZIP for your platform](#packages) and extract it to a permanent location. In **Settings → Plugins → Development folders…**, add the folder containing `orca-plugin.json`, review the permissions and enable the plugin.
-2. In **Codex Relay Edge → Connection Settings**, enter the RS endpoint. For encryption follow [trusted pairing](#optional-protect-traffic-inside-https). For **Off**, enter the existing `relay-key`. If needed, set a custom `CODEX_HOME` or model key variable under **Codex Profile**. Press **Save and Start**. Keep the model API key in Codex.
-3. If the verified RS policy requires encryption, select **Enable encrypted connection** once on this device. With encryption off, no activation is required.
+2. In **Codex Relay Edge → Connection Settings**, enter the RS endpoint. If needed, set a custom `CODEX_HOME` or model key variable under **Codex Profile**. Keep the model API key in Codex.
+3. For encryption, follow [trusted pairing](#optional-protect-traffic-inside-https). For **Off**, enter the existing `relay-key` and press **Save and Start**. For a manual `cre3.` credential, save it first, then choose **配對並啟用加密** if prompted.
 4. Run `codex --profile codex-relay` with the model key in `OPENAI_API_KEY` or your selected variable. Send a short message and check for **Completed** in **Recent Activity**. **Test Endpoint** only verifies pairing.
 
 ## 3. Use the gateway by default (optional)
@@ -97,14 +97,14 @@ The gateway remembers the last mode. After a reboot, press **Start Process** unl
 
 ### Change the RS endpoint or pairing key
 
-While the gateway is running, open **Connection Settings**. Update the **RS Endpoint** or leave it unchanged if you only want to rotate the key. Enter the **Pairing Key** again and press **Apply and Save**. Use only a trusted HTTPS host: future requests in both modes send model credentials and conversation content there. Failed verification keeps the old connection. Successful changes apply to the next request and survive restart. The panel never displays the saved key.
+While the gateway is running, open **Connection Settings**. Update the **RS Endpoint** or leave it unchanged if you only want to rotate the key. Enter the **Pairing Key** again. Choose **配對並啟用加密** for trusted first pairing or **Apply and Save** for an ordinary connection or manual credential. Use only a trusted HTTPS host: future requests in both modes send model credentials and conversation content there. Failed verification keeps the old connection. Successful changes apply to the next request and survive restart. The panel never displays the saved key.
 
 | Environment | Private plaintext file |
 | --- | --- |
 | Linux / WSL | `~/.orca/codex-relay-edge/config.json` |
 | Windows | `%USERPROFILE%\.orca\codex-relay-edge\config.json` |
 
-The file contains only the RS endpoint and admission credential (`endpoint` and `key`). Enrollment state is separate, and the Forward Secrecy credential is held in the OS vault. Keep it private and outside your project. See the [Orca guide](orca/README.md) for startup, recovery and removal.
+The file contains the RS endpoint and either an ordinary relay key or a vault reference. The `cre3.` pairing credential stays in the OS vault. Enrollment state is separate. Keep it private and outside your project. See the [Orca guide](orca/README.md) for startup, recovery and removal.
 
 ## WSL and headless terminals
 
@@ -124,7 +124,7 @@ This foreground command does not enroll or track the trusted encryption policy; 
 python3 orca/package.py --target linux-x64
 ```
 
-For Linux x64, extract `dist/codex-relay-edge-orca-0.2.7-linux-x64.zip` for [Step 2](#2-install-the-orca-plugin-on-your-computer).
+For Linux x64, extract `dist/codex-relay-edge-orca-0.2.8-linux-x64.zip` for [Step 2](#2-install-the-orca-plugin-on-your-computer).
 
 **RS:** On Linux x64, install Rust 1.99.1, a C compiler, Git, Python 3 and binutils. The packaging script runs the Rust tests and verifies the archive.
 
@@ -133,7 +133,7 @@ git clone --depth 1 --branch v3.68.0-rc.1 https://github.com/zyycn/codex-proxy-r
 RS_SRC=/tmp/rs-release ./scripts/package.sh
 ```
 
-Packages and checksums are written to `dist/`. To publish, maintainers can run [Release RS and Orca](https://github.com/furedericca-lab/codex-relay-edge/actions/workflows/release.yml) manually on `main`, using `orca-0.2.7` or `0.2.7`. Both plugin manifests must match the tag version. Both builds must pass before publication. Releases are stable by default; select **Pre-release** only when needed. Uncheck **Publish to GitHub Releases** for a build-only run.
+Packages and checksums are written to `dist/`. To publish, maintainers can run [Release RS and Orca](https://github.com/furedericca-lab/codex-relay-edge/actions/workflows/release.yml) manually on `main`, using `orca-0.2.8` or `0.2.8`. Both plugin manifests must match the tag version. Both builds must pass before publication. Releases are stable by default; select **Pre-release** only when needed. Uncheck **Publish to GitHub Releases** for a build-only run.
 
 ## Relay behavior
 

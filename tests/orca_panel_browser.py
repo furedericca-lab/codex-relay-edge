@@ -18,15 +18,15 @@ def run(archive, evidence):
         ctx.route("**/*", lambda r: r.fulfill(status=200, content_type="text/html", body=content)
                   if r.request.url == "http://panel.invalid/" else r.abort())
         ctx.add_init_script("""(() => {
-          const original="https://sample.invalid/v1/compress"; let requested=false;
+          const original="https://sample.invalid/v1/compress"; let requested=false,paired=false;
           window.orca = {host:{async call(_, {name,input}) {
             const state={status:'running',hasKey:true,instance:'active',endpoint:original,mode:'compressed',
-             remote:'reachable',version:'0.2.7',supervised:true,streaming:0,waiting:0,total:0,direct:0,
-             retry:0,events:[],pairPolicy:'unverified'};
+             remote:'reachable',version:'0.2.8',supervised:true,streaming:0,waiting:0,total:0,direct:0,
+             retry:0,events:[],pairPolicy:paired?'standard':'unverified'};
             if(name==='enableEncryption') {
               if(JSON.stringify(input)!=='{"instance":"active"}') throw Error("unexpected input");
               if(!requested) {requested=true; return {output:{ok:false,code:'pair_shared_unverified'}};}
-              state.pairPolicy='standard'; state.pairNeedsEnable=false;
+              paired=true; state.pairPolicy='standard'; state.pairNeedsEnable=false;
             }
             return {output:{ok:true,service:true,state,platform:'linux-x64'}};
           }}};
@@ -36,8 +36,9 @@ def run(archive, evidence):
         assert p.locator("#setup input:visible").count() == 2
         expect(p.locator("#url")).to_have_value("https://sample.invalid/v1/compress")
         expect(p.locator("#key")).to_have_value("")
-        btn = p.locator("#enableEncryption")
-        expect(btn).to_have_text("驗證並啟用加密連線")
+        btn = p.get_by_role("button", name="配對並啟用加密", exact=True)
+        expect(btn).to_have_count(1)
+        expect(btn).to_have_text("配對並啟用加密")
         btn.click()
         expect(p.locator("#note")).to_contain_text("未能驗證")
         expect(btn).to_be_enabled()
@@ -49,6 +50,26 @@ def run(archive, evidence):
         expect(btn).to_be_hidden()
         expect(p.locator("#url")).to_have_value("https://sample.invalid/v1/compress")
         expect(p.locator("#key")).to_have_value("")
+        expect(p.locator("#pairPolicy")).to_have_text("已配對 · 標準加密")
+        expect(p.locator("#pairHint")).to_be_hidden()
+        p.set_viewport_size({"width": 370, "height": 900})
+        if evidence:
+            p.locator("main").screenshot(path=str(evidence / "paired.png"))
+        p.locator("#url").fill("https://other.invalid")
+        expect(btn).to_be_visible()
+        btn.click()
+        assert p.locator("#key").evaluate("e => e.validity.valueMissing")
+        expect(p.locator("#pairPolicy")).to_be_hidden()
+        p.locator("#url").fill("https://sample.invalid/v1/compress")
+        expect(btn).to_be_hidden()
+        p.locator("#key").fill("X" * 40)
+        expect(btn).to_be_visible()
+        expect(p.locator("#pairHint")).to_be_visible()
+        if evidence:
+            p.locator("main").screenshot(path=str(evidence / "editing.png"))
+        p.locator("#key").fill("")
+        expect(btn).to_be_hidden()
+        expect(p.locator("#pairPolicy")).to_be_visible()
         browser.close()
 
 

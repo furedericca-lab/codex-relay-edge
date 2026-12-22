@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag matching both manifests (e.g. orca-0.2.7 or 0.2.7)'
+        description: 'Tag matching both manifests (e.g. orca-0.2.8 or 0.2.8)'
         required: true
         type: string
       publish:
@@ -70,7 +70,7 @@ jobs:
               ;;
             *)
               if [[ ! "$INPUT_TAG" =~ $rs_pattern ]]; then
-                echo 'Use a numeric RS tag such as 0.2, or an Orca tag such as orca-0.2.0.' >&2
+                echo 'Use a numeric RS tag such as 0.2.8, or an Orca tag such as orca-0.2.8.' >&2
                 exit 1
               fi
               normalized="$INPUT_TAG"

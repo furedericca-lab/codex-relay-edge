@@ -12,7 +12,8 @@ section{border-top:1px solid color-mix(in srgb,currentColor 19%,transparent);pad
 .line{justify-content:space-between}
 .buttons{flex-wrap:wrap;margin:10px 0 4px}
 #badge{border:1px solid currentColor;border-radius:100px;padding:1px 8px;font-size:11px}
-#badge[data-state=running]{color:light-dark(#14743d,#6ee7a0)}
+#badge[data-state=running],#pairPolicy[data-paired=yes]{color:light-dark(#14743d,#6ee7a0)}
+#pairPolicy[data-paired=yes]::before{content:"● ";font-size:11px}
 #badge[data-state=stopped],#badge[data-state=error]{color:light-dark(#b42318,#ff9992)}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 8px}
 dt,small,.metrics span{color:var(--muted)}

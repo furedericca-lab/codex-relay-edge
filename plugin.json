@@ -3,7 +3,7 @@
   "name": "relay-edge",
   "displayName": "Codex Relay Edge",
   "publisher": "decision-service",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "description": "Host-scoped zstd-r1 relay for /v1/compress and its descendants; model authorization stays with the gateway.",
   "license": "Apache-2.0",
   "engines": {

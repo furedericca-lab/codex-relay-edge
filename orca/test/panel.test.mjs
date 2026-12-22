@@ -60,8 +60,8 @@ test('verified protected tier shows one enable action; no credentials or endpoin
  const state={status:'running',hasKey:true,instance:'active',endpoint:'https://fixture.invalid/v1/compress',mode:'compressed',pairPolicy:'standard',pairNeedsEnable:true}
  const host={async call(_,{name,input}){requests.push([name,structuredClone(input)]);if(name==='enableEncryption')state.pairNeedsEnable=false;return {output:{ok:true,state}}}}
  runInNewContext(panel,{document,window:{orca:{host}},setInterval(){},setTimeout,clearTimeout});await setImmediate()
- assert.equal(elements.enableEncryption.hidden,false);await elements.enableEncryption.onclick()
- assert.deepEqual(requests.at(-1),['enableEncryption',{instance:'active'}]);assert.equal(elements.enableEncryption.hidden,true)
+ assert.equal(elements.pair.hidden,false);await elements.pair.onclick()
+ assert.deepEqual(requests.at(-1),['enableEncryption',{instance:'active'}]);assert.equal(elements.pair.hidden,true)
  assert.equal(elements.url.value,state.endpoint);assert.equal(elements.key.value,'')
 })
 
@@ -71,10 +71,10 @@ test('an unverified connection can retry trusted setup without entering fields o
  const state={status:'running',hasKey:true,instance:'active',endpoint:'https://example.invalid/v1/compress',mode:'compressed',pairPolicy:'unverified'}
  const host={async call(_,{name,input}){requests.push([name,structuredClone(input)]);return {output:name==='enableEncryption'?{ok:false,code:'pair_origin_unverified'}:{ok:true,state}}}}
  runInNewContext(panel,{document,window:{orca:{host}},setInterval(){},setTimeout,clearTimeout});await setImmediate()
- assert.equal(elements.enableEncryption.hidden,false);assert.equal(elements.enableEncryption.disabled,false)
- await elements.enableEncryption.onclick();assert.deepEqual(requests.at(-1),['enableEncryption',{instance:'active'}])
+ assert.equal(elements.pair.hidden,false);assert.equal(elements.pair.disabled,false)
+ await elements.pair.onclick();assert.deepEqual(requests.at(-1),['enableEncryption',{instance:'active'}])
  assert.equal(elements.note.dataset.error,true);assert.match(elements.note.textContent,/無法驗證/)
- assert.equal(elements.url.value,state.endpoint);assert.equal(elements.key.value,'');assert.equal(elements.enableEncryption.disabled,false)
+ assert.equal(elements.url.value,state.endpoint);assert.equal(elements.key.value,'');assert.equal(elements.pair.disabled,false)
 })
 
 test('saved relay key pairing never passes the saved credential to the panel',async()=>{
@@ -83,7 +83,71 @@ test('saved relay key pairing never passes the saved credential to the panel',as
  const state={status:'running',hasKey:true,instance:'active',endpoint:'https://example.invalid/v1/compress',mode:'compressed',pairPolicy:'legacy-consent',canBootstrap:true}
  const host={async call(_,{name,input}){requests.push([name,structuredClone(input)]);return {output:{ok:true,state}}}}
  runInNewContext(panel,{document,window:{orca:{host}},setInterval(){},setTimeout,clearTimeout});await setImmediate()
- assert.equal(elements.enableEncryption.hidden,false)
- await elements.enableEncryption.onclick()
+ assert.equal(elements.pair.hidden,false)
+ await elements.pair.onclick()
  assert.deepEqual(requests.at(-1),['enableEncryption',{instance:'active',pair:true}])
+})
+
+function pairingPanel(state){
+ const elements={},requests=[]
+ const document={getElementById:id=>elements[id]??={dataset:{},value:'',replaceChildren(){}},createElement:()=>({})}
+ const host={async call(_,{name,input}){
+  requests.push([name,structuredClone(input)])
+  if(name==='install'||name==='save')Object.assign(state,{status:'running',endpoint:input.remote,hasKey:true,pairPolicy:'standard'})
+  return {output:{ok:true,state}}
+ }}
+ runInNewContext(panel,{document,window:{orca:{host}},setInterval(){},setTimeout,clearTimeout})
+ elements.setup.reportValidity=()=>!!elements.url.value&&!!elements.key.value
+ return {elements,requests}
+}
+
+for(const [tier,label] of [['standard','標準加密'],['forward-secret','前向保密']]){
+ test('a paired '+tier+' connection only offers pairing while editing',async()=>{
+  const endpoint='https://sample.invalid/v1/compress'
+  const {elements:e,requests}=pairingPanel({status:'running',instance:'active',endpoint,hasKey:true,pairPolicy:tier})
+  await setImmediate()
+  assert.equal(e.pair.hidden,true)
+  assert.equal(e.pairHint.hidden,true)
+  assert.equal(e.pairPolicy.textContent,'已配對 · '+label)
+  e.url.value='https://other.invalid';e.url.oninput()
+  assert.equal(e.pair.hidden,false)
+  assert.equal(e.pairPolicy.hidden,true)
+  await e.pair.onclick()
+  assert.deepEqual(requests,[['status',{}]],'a changed URL cannot reuse a saved credential')
+  e.url.value=endpoint;e.url.oninput()
+  assert.equal(e.pair.hidden,true)
+  const key='R'.repeat(40)
+  e.key.value=key;e.key.oninput()
+  assert.equal(e.pair.hidden,false)
+  await e.pair.onclick()
+  assert.deepEqual(requests.at(-1),['save',{instance:'active',remote:endpoint,key,pair:true}])
+  assert.equal(e.key.value,'')
+  assert.equal(e.pair.hidden,true)
+  assert.equal(e.pairPolicy.hidden,false)
+ })
+}
+
+test('first pairing uses the entered key and endpoint without submitting a nonexistent instance',async()=>{
+ const {elements:e,requests}=pairingPanel({status:'not_installed'})
+ await setImmediate()
+ const remote='https://sample.invalid',key='T'.repeat(40)
+ e.url.value=remote;e.key.value=key;e.key.oninput()
+ assert.equal(e.pair.hidden,false)
+ await e.pair.onclick()
+ assert.deepEqual(requests.at(-1),['install',{remote,key,pair:true,modelEnv:'',home:''}])
+ assert.equal(e.pair.hidden,true)
+ assert.equal(e.key.value,'')
+})
+
+test('a new relay key takes priority over a saved key; manual credentials use save',async()=>{
+ const endpoint='https://sample.invalid/v1/compress'
+ const {elements:e,requests}=pairingPanel({status:'running',instance:'active',endpoint,hasKey:true,canBootstrap:true,pairPolicy:'legacy-unverified'})
+ await setImmediate()
+ e.key.value='cre3.'+'a'.repeat(86);e.key.oninput()
+ assert.equal(e.pair.hidden,true)
+ const key='R'.repeat(40)
+ e.key.value=key;e.key.oninput()
+ assert.equal(e.pair.hidden,false)
+ await e.pair.onclick()
+ assert.deepEqual(requests.at(-1),['save',{instance:'active',remote:endpoint,key,pair:true}])
 })

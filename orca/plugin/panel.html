@@ -46,11 +46,10 @@
 <details id="profile"><summary>Codex 選用設定檔</summary>
 <label>模型金鑰環境變數名稱<input id="env" value="OPENAI_API_KEY"></label>
 <label>Codex 設定目錄（選填）<input id="home" placeholder="預設為使用者的 .codex"></label></details>
-<div class="buttons"><button id="save" class="primary" type="submit" disabled>應用並儲存</button><button id="pair" type="submit" disabled>用 relay-key 配對並啟用加密</button></div>
-<small>僅在可信網路使用未外洩的 relay-key。請先在 RS 選擇加密等級並允許首次配對。</small>
+<div class="buttons"><button id="save" class="primary" type="submit" disabled>應用並儲存</button><button id="pair" type="button" aria-describedby="pairHint" hidden disabled>配對並啟用加密</button></div>
+<small id="pairHint" hidden>僅在可信網路使用未外洩的 relay-key。請先在 RS 選擇加密等級並允許首次配對。</small>
 </form>
 <p id="pairPolicy" role="status">可信對端政策尚未確認</p>
-<button type="button" id="enableEncryption" hidden>啟用加密連線</button>
 <button type="button" id="authorizeLegacy" hidden>我確認這是舊版 RS，以原有 HTTPS 連線</button>
 <div id="manual" hidden><button id="openCodex">用專用設定檔開 Codex</button>
 <details><summary>本機程序</summary><p>移除專用設定會停止程序，但保留連線設定檔。</p>
