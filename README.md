@@ -38,9 +38,9 @@ Requirements: Codex Proxy RS **v3.68.0-rc.1+**, Linux x64 and **glibc 2.34+**.
 
 **Trusted first pairing (0.2.8).** Use a unique, high-entropy `relay-key` known only to trusted participants. Ordinary relay traffic exposes it to the HTTPS terminator. If the path was not trusted, rotate the key before enabling this option and keep ordinary traffic stopped.
 
-1. Pause model traffic and upgrade the server and clients. In **Plugins → Codex Relay Edge → Settings**, choose **Standard** or **Forward Secrecy** and enable **信任 relay-key 進行首次配對**. Save together. RS creates a separate random pairing identity in its private state directory or reuses the existing one. Back up that directory securely.
-2. In Orca, choose **配對並啟用加密**. Leave the key blank to use the saved relay key at the same endpoint (no legacy origin pin). A newly entered relay key takes priority. For a new or changed endpoint, enter its own relay key. Once paired, the panel shows **已配對 · 標準加密** or **已配對 · 前向保密** instead of the button.
-3. Verify the protected tier with a short request. Turn off **信任 relay-key 進行首次配對** after onboarding. While enabled, *every* holder of the relay key can enroll. Disabling it or rotating the relay key does not revoke enrolled devices.
+1. Pause model traffic and upgrade the server and clients. In **Plugins → Codex Relay Edge → Settings**, choose **Standard** or **Forward Secrecy** and enable **Trust relay-key for first pairing**. Save together. RS creates a separate random pairing identity in its private state directory or reuses the existing one. Back up that directory securely.
+2. In Orca, choose **Pair and Enable Encryption**. Leave the key blank to use the saved relay key at the same endpoint (no legacy origin pin). A newly entered relay key takes priority. For a new or changed endpoint, enter its own relay key. Once paired, the panel shows **Paired · Standard Encryption** or **Paired · Forward Secrecy** instead of the button.
+3. Verify the protected tier with a short request. Turn off **Trust relay-key for first pairing** after onboarding. While enabled, *every* holder of the relay key can enroll. Disabling it or rotating the relay key does not revoke enrolled devices.
 
 The same HTTPS endpoint carries two bounded Noise NNpsk0 exchanges. The first uses HMAC-SHA256 keyed by the relay key over the bootstrap label `codex-relay-edge/bootstrap/1` as its PSK and that label as its prologue. It returns the separate pairing credential only inside the encrypted reply. The second authenticates the active tier using that credential. No bootstrap credential goes in an HTTP header. The gateway probes the protected route before saving the connection to the system vault.
 
@@ -60,7 +60,7 @@ Run Orca Desktop **v1.4.291+** and a Codex CLI with named profiles in the same e
 
 1. Download the [Orca ZIP for your platform](#packages) and extract it to a permanent location. In **Settings → Plugins → Development folders…**, add the folder containing `orca-plugin.json`, review the permissions and enable the plugin.
 2. In **Codex Relay Edge → Connection Settings**, enter the RS endpoint. If needed, set a custom `CODEX_HOME` or model key variable under **Codex Profile**. Keep the model API key in Codex.
-3. For encryption, follow [trusted pairing](#optional-protect-traffic-inside-https). For **Off**, enter the existing `relay-key` and press **Save and Start**. For a manual `cre3.` credential, save it first, then choose **配對並啟用加密** if prompted.
+3. For encryption, follow [trusted pairing](#optional-protect-traffic-inside-https). For **Off**, enter the existing `relay-key` and press **Save and Start**. For a manual `cre3.` credential, save it first, then choose **Pair and Enable Encryption** if prompted.
 4. Run `codex --profile codex-relay` with the model key in `OPENAI_API_KEY` or your selected variable. Send a short message and check for **Completed** in **Recent Activity**. **Test Endpoint** only verifies pairing.
 
 ## 3. Use the gateway by default (optional)
@@ -97,7 +97,7 @@ The gateway remembers the last mode. After a reboot, press **Start Process** unl
 
 ### Change the RS endpoint or pairing key
 
-While the gateway is running, open **Connection Settings**. Update the **RS Endpoint** or leave it unchanged if you only want to rotate the key. Enter the **Pairing Key** again. Choose **配對並啟用加密** for trusted first pairing or **Apply and Save** for an ordinary connection or manual credential. Use only a trusted HTTPS host: future requests in both modes send model credentials and conversation content there. Failed verification keeps the old connection. Successful changes apply to the next request and survive restart. The panel never displays the saved key.
+While the gateway is running, open **Connection Settings**. Update the **RS Endpoint** or leave it unchanged if you only want to rotate the key. Enter the **Pairing Key** again. Choose **Pair and Enable Encryption** for trusted first pairing or **Apply and Save** for an ordinary connection or manual credential. Use only a trusted HTTPS host: future requests in both modes send model credentials and conversation content there. Failed verification keeps the old connection. Successful changes apply to the next request and survive restart. The panel never displays the saved key.
 
 | Environment | Private plaintext file |
 | --- | --- |
