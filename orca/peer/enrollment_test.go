@@ -553,7 +553,7 @@ func TestOldPeerUnchangedAcrossAllRSPolicies(t *testing.T) {
 	if unexpected.Load() != 0 {
 		t.Fatal("old client used a different route/header/handshake")
 	}
-	t.Logf("one stock 0.2.0 Orca process PID %d, same saved URL + bearer: OFF stream exact, standard rejected, forward-secret rejected, OFF stream exact; no reconfigure/restart; real current plugin executables on protocol-7 host fixture", cmd.Process.Pid)
+	t.Logf("one stock 0.2.0 Orca process PID %d, same saved URL + bearer: OFF stream exact, standard rejected, forward-secret rejected, OFF stream exact; no reconfigure/restart; real current plugin executables on SDK host fixture", cmd.Process.Pid)
 }
 
 // This helper runs as a second OS process; tests inject ONLY the disposable TLS root and

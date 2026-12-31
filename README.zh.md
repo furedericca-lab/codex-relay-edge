@@ -2,28 +2,28 @@
 
 [English](README.md) · **繁體中文**
 
-**Source: RS 0.2.8 · Orca 0.2.8** · [RS container storage](README.md#optional-protect-traffic-inside-https)
+**Source: RS 0.2.9 · Orca 0.2.9** · [RS container storage](README.md#optional-protect-traffic-inside-https)
 
 Codex Relay Edge 壓縮電腦與 Codex Proxy RS 之間的請求與串流回應。在 Orca 切換壓縮時，不會中斷正在接收的回覆。如果伺服器已啟用 RS 插件，請直接看[第 2 步](#2-在電腦安裝-orca-插件)。
 
 ## 安裝包
 
-已發行版本見 [GitHub Releases](https://github.com/furedericca-lab/codex-relay-edge/releases)。下方 0.2.8 的下載連結在發行後生效。Orca ZIP 包含桌面面板和[無桌面 CLI](#wsl-與無桌面終端)。WSL 請用符合發行版架構的 Linux ZIP。
+已發行版本見 [GitHub Releases](https://github.com/furedericca-lab/codex-relay-edge/releases)。下方 0.2.9 的下載連結在發行後生效。Orca ZIP 包含桌面面板和[無桌面 CLI](#wsl-與無桌面終端)。WSL 請用符合發行版架構的 Linux ZIP。
 
 | 安裝位置 | 平台 | 檔名 |
 | --- | --- | --- |
-| RS 伺服器 | Linux x64 | [codex-relay-edge-0.2.8-x86_64-unknown-linux-gnu.tar.gz](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.8/codex-relay-edge-0.2.8-x86_64-unknown-linux-gnu.tar.gz) |
-| Orca／CLI | Windows x64 | [codex-relay-edge-orca-0.2.8-windows-x64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.8/codex-relay-edge-orca-0.2.8-windows-x64.zip) |
-| Orca／CLI | Linux x64 | [codex-relay-edge-orca-0.2.8-linux-x64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.8/codex-relay-edge-orca-0.2.8-linux-x64.zip) |
-| Orca／CLI | Linux ARM64 | [codex-relay-edge-orca-0.2.8-linux-arm64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.8/codex-relay-edge-orca-0.2.8-linux-arm64.zip) |
+| RS 伺服器 | Linux x64 | [codex-relay-edge-0.2.9-x86_64-unknown-linux-gnu.tar.gz](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.9/codex-relay-edge-0.2.9-x86_64-unknown-linux-gnu.tar.gz) |
+| Orca／CLI | Windows x64 | [codex-relay-edge-orca-0.2.9-windows-x64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.9/codex-relay-edge-orca-0.2.9-windows-x64.zip) |
+| Orca／CLI | Linux x64 | [codex-relay-edge-orca-0.2.9-linux-x64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.9/codex-relay-edge-orca-0.2.9-linux-x64.zip) |
+| Orca／CLI | Linux ARM64 | [codex-relay-edge-orca-0.2.9-linux-arm64.zip](https://github.com/furedericca-lab/codex-relay-edge/releases/download/orca-0.2.9/codex-relay-edge-orca-0.2.9-linux-arm64.zip) |
 
-從同一個 Release 下載對應的 `.sha256`。以已發行的 Linux x64 用戶端為例，執行 `sha256sum -c codex-relay-edge-orca-0.2.8-linux-x64.zip.sha256`；Windows 則執行 `Get-FileHash .\codex-relay-edge-orca-0.2.8-windows-x64.zip -Algorithm SHA256` 後比對雜湊。自行建置請使用該次建置產生的校驗檔。
+從同一個 Release 下載對應的 `.sha256`。以已發行的 Linux x64 用戶端為例，執行 `sha256sum -c codex-relay-edge-orca-0.2.9-linux-x64.zip.sha256`；Windows 則執行 `Get-FileHash .\codex-relay-edge-orca-0.2.9-windows-x64.zip -Algorithm SHA256` 後比對雜湊。自行建置請使用該次建置產生的校驗檔。
 
 ## 1. 在伺服器安裝 RS 插件
 
-請使用[安裝包](#安裝包)中的 Linux x64 RS 壓縮檔。
+請使用[安裝包](#安裝包)中的 Linux x64 RS 壓縮檔。 [RS upgrade notes](README.md#1-install-the-rs-plugin-on-your-server)
 
-需要 Codex Proxy RS **v3.68.0-rc.1 以上**、Linux x64 和 **glibc 2.34 以上**。
+需要 Codex Proxy RS **v3.70.0 以上**（RPC 9 / middleware 7 / management 2）、Linux x64 和 **glibc 2.34 以上**。
 
 1. 在 RS 網頁管理介面開啟 **Plugins（插件）**，選本機上傳。
 2. 上傳整個 **`.tar.gz`**，不用解壓。確認預覽名稱是 **Codex Relay Edge**。
@@ -116,16 +116,16 @@ Codex Relay Edge 壓縮電腦與 Codex Proxy RS 之間的請求與串流回應�
 python3 orca/package.py --target linux-x64
 ```
 
-以 Linux x64 為例，請解壓 `dist/codex-relay-edge-orca-0.2.8-linux-x64.zip`，再依[第 2 步](#2-在電腦安裝-orca-插件)安裝。
+以 Linux x64 為例，請解壓 `dist/codex-relay-edge-orca-0.2.9-linux-x64.zip`，再依[第 2 步](#2-在電腦安裝-orca-插件)安裝。
 
 **RS：** 在 Linux x64 安裝 Rust 1.99.1、C 編譯器、Git、Python 3 和 binutils。打包腳本會執行 Rust 測試並驗證安裝包。
 
 ```sh
-git clone --depth 1 --branch v3.68.0-rc.1 https://github.com/zyycn/codex-proxy-rs /tmp/rs-release
+git clone --depth 1 --branch v3.70.0 https://github.com/zyycn/codex-proxy-rs /tmp/rs-release
 RS_SRC=/tmp/rs-release ./scripts/package.sh
 ```
 
-安裝包與校驗檔會寫到 `dist/`。維護者可以在 `main` 手動執行 [Release RS and Orca](https://github.com/furedericca-lab/codex-relay-edge/actions/workflows/release.yml)，填入對應 RS 版本的數字 tag（如 `0.2.8`），或對應 Orca 版本的 tag（如 `orca-0.2.8`）。兩端建置都通過才會發佈，預設為正式版；只想建置、不發佈時，取消勾選 **Publish to GitHub Releases**。
+安裝包與校驗檔會寫到 `dist/`。維護者可以在 `main` 手動執行 [Release RS and Orca](https://github.com/furedericca-lab/codex-relay-edge/actions/workflows/release.yml)，填入對應 RS 版本的數字 tag（如 `0.2.9`），或對應 Orca 版本的 tag（如 `orca-0.2.9`）。兩端建置都通過才會發佈，預設為正式版；只想建置、不發佈時，取消勾選 **Publish to GitHub Releases**。
 
 ## 中繼功能
 

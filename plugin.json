@@ -3,18 +3,18 @@
   "name": "relay-edge",
   "displayName": "Codex Relay Edge",
   "publisher": "decision-service",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "description": "Host-scoped zstd-r1 relay for /v1/compress and its descendants; model authorization stays with the gateway.",
   "license": "Apache-2.0",
   "engines": {
-    "codex-proxy-rs": ">=3.68.0-rc.1"
+    "codex-proxy-rs": ">=3.70.0"
   },
   "main": "bin/relay-edge",
   "runtime": "trustedProcess",
   "contributes": {
     "middleware": {
       "id": "decision-service.relay-edge.middleware",
-      "version": 6,
+      "version": 7,
       "stages": [
         "http"
       ],

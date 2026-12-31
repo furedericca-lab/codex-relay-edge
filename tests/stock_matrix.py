@@ -20,8 +20,12 @@ def wait(p,proc,timeout=16):
  raise RuntimeError(f'no listener {proc.args[0]}')
 def main():
  os.umask(0o077)
- # Extracted from official linux_amd64 archive, SHA-256 179a0e6a421659d620511ca0a66d6e749cdf64e926c2616977ae44a5dbf387e0.
- match_sha(base/'codex-proxy-rs/codex-proxy-rs','e2020e23ba9e67a03096d38767a2149231dc68212880430fbac4bb4fe193d41d')
+ # Extracted from official linux_amd64 archive, SHA-256 16da651e13a28887de851351b7b4166ea073963da00a9097a2d432e39ba70171.
+ current=base/'codex-proxy-rs/codex-proxy-rs'
+ previous=base/'previous/codex-proxy-rs'
+ setup_probe=os.environ.get('RELAY_SETUP_CHECK')=='1'
+ if setup_probe:match_sha(previous,'e2020e23ba9e67a03096d38767a2149231dc68212880430fbac4bb4fe193d41d')
+ match_sha(current,'26b57bbaf12e413072a3ac482ac11959de243d17429e46fb6aa02e979afd5f6e')
  with tempfile.TemporaryDirectory(prefix='offline-rs-',dir=str(base)) as t,contextlib.ExitStack() as stack:
   d=pathlib.Path(t); admin=secrets.token_urlsafe(30);pgpw=secrets.token_urlsafe(30);rw=secrets.token_urlsafe(30);pp=port();rp=port();hp=18180;ctl=9443; procs=[];logs={}
   penv=dict(PATH=os.environ['PATH'],LD_LIBRARY_PATH=str(base/'usr/lib/x86_64-linux-gnu'),HOME=t,PGCLIENTENCODING='UTF8',TZ='UTC',LC_ALL='C',HTTP_PROXY='http://127.0.0.1:9',HTTPS_PROXY='http://127.0.0.1:9',NO_PROXY='127.0.0.1,localhost',ALL_PROXY='http://127.0.0.1:9')
@@ -51,9 +55,9 @@ def main():
    if "host: '127.0.0.1'" not in f or "request_dump: false" not in f:raise RuntimeError('expected loopback-only stock example with request dump disabled')
    (d/'deploy').mkdir();(d/'deploy/config.yaml').write_text(f);(d/'frontend').mkdir()
    official_web=os.environ.get('RELAY_STOCK_WEB')
-   if os.environ.get('RELAY_SETUP_CHECK')=='1' and official_web:(d/'frontend/dist').symlink_to(pathlib.Path(official_web).resolve(),target_is_directory=True)
+   if setup_probe and official_web:(d/'frontend/dist').symlink_to(pathlib.Path(official_web).resolve(),target_is_directory=True)
    else:(d/'frontend/dist').mkdir()
-   rs=launch('rs',[base/'codex-proxy-rs/codex-proxy-rs','serve']);wait(hp,rs,36)
+   rs=launch('rs',[previous if setup_probe else current,'serve']);wait(hp,rs,36)
    sess=urllib.request.build_opener(urllib.request.ProxyHandler({}),urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
    origin=f'http://127.0.0.1:{hp}'
    def call(path,obj=None,raw=False):
@@ -64,9 +68,19 @@ def main():
     try:
      with sess.open(rq,timeout=9) as x:return x.status,json.loads(x.read() or b'{}')
     except urllib.error.HTTPError as x: raise RuntimeError(f'{path.split("?")[0]} HTTP {x.code}')
-   s,j=call('/api/auth/login',{'mode':'admin','username':'admin@cpr.local','password':admin});print('stock admin login',s,'envelope',list(j),flush=True)
+   def login():
+    call('/api/auth/login',{'mode':'admin','username':'admin@cpr.local','password':admin})
+   def upgrade_host():
+    # Purpose: retain the database and private state across the stock host upgrade.
+    # Rationale: a fresh v3.70.0 host cannot install the historical RPC 7 archive.
+    stop(rs)
+    wait(hp,launch('rs-current',[current,'serve']),36)
+    login()
+    retained=gate_ui.row()
+    assert not retained['running'] and retained['loadError']
+    print('Retained instance on RS 3.70.0: '+retained['loadError'],flush=True)
+   login()
    p=pathlib.Path(os.environ['RELAY_TEST_PACKAGE']).resolve();b=p.read_bytes();sha=hashlib.sha256(b).hexdigest()
-   setup_probe=os.environ.get('RELAY_SETUP_CHECK')=='1'
    candidate, candidate_sha = b,sha
    published=os.environ.get('RELAY_TEST_PUBLISHED_022') if setup_probe else None
    shared_from=os.environ.get('RELAY_TEST_SHARED_FROM') if setup_probe else None
@@ -87,28 +101,30 @@ def main():
     if row.get('running'):break
     time.sleep(.1)
    print('stock OFF running='+str(row.get('running'))+' compatibility='+str(row.get('compatibilityWarning'))+' loadError='+str(row.get('loadError')),flush=True)
-   if not row.get('running'): raise RuntimeError('instance did not start')
-   if setup_probe:
-    from stock_setup import SetupProbe
-    gate_ui=SetupProbe(call,sess,origin,row['id'],candidate_sha,d)
-    if not published:
-     gate_ui.upgrade_from_off(candidate,sha)
-     sha=candidate_sha; opts['instance']['artifactSha256']=sha
-     row=gate_ui.row();cfg=row['configuration'];opts['instance']['configuration']=cfg
+   if not row['running'] or row['compatibilityWarning'] or row['loadError']: raise RuntimeError('instance failed compatibility or startup')
+   from stock_setup import SetupProbe
+   gate_ui=SetupProbe(call,sess,origin,row['id'],candidate_sha,d)
+   if setup_probe and not published:
+    gate_ui.upgrade_from_off(candidate,sha,upgrade_host)
+    sha=candidate_sha; opts['instance']['artifactSha256']=sha
+    row=gate_ui.row();cfg=row['configuration'];opts['instance']['configuration']=cfg
    # The API-key upstream only accepts a generated test credential and listens on loopback.
    apikey=secrets.token_urlsafe(38)
    events=[('response.created',{'type':'response.created','response':{'id':'resp_synthetic','object':'response','model':'gpt-5','status':'in_progress','output':[]}}),('response.output_text.delta',{'type':'response.output_text.delta','item_id':'msg_synthetic','output_index':0,'content_index':0,'delta':'fixture stock response'}),('response.completed',{'type':'response.completed','response':{'id':'resp_synthetic','object':'response','model':'gpt-5','status':'completed','output':[],'usage':{'input_tokens':1,'output_tokens':1,'total_tokens':2}}})]
    sample=b''.join(b'event: '+n.encode()+b'\ndata: '+json.dumps(v,separators=(',',':')).encode()+b'\n\n' for n,v in events)+b'data: [DONE]\n\n'
    class Model(http.server.BaseHTTPRequestHandler):
     def log_message(self,*args):pass
-    def send(self,n,ct,data):
-     self.send_response(n);self.send_header('Content-Type',ct);self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
+    def send(self,n,ct,data,truncate=False):
+     self.send_response(n);self.send_header('Content-Type',ct);self.send_header('Content-Length',str(len(data)));self.end_headers()
+     self.wfile.write(data.partition(b'event: response.completed')[0] if truncate else data)
     def do_GET(self):
      self.send(200,'application/json',b'{"object":"list","data":[{"id":"gpt-5","object":"model","owned_by":"lab"}]}') if self.path.endswith('/models') else self.send(404,'application/json',b'{}')
     def do_POST(self):
-     _=self.rfile.read(int(self.headers.get('Content-Length','0')))
+     body=self.rfile.read(int(self.headers.get('Content-Length','0')))
      if self.headers.get('Authorization') != 'Bearer '+apikey or self.path!='/v1/responses':self.send(403,'application/json',b'{}');return
-     self.send(200,'text/event-stream',sample)
+     # Purpose: let the stock host see an EOF after text but before a terminal event.
+     # Rationale: the relay must preserve the host's failure, never manufacture success.
+     self.send(200,'text/event-stream',sample,truncate=b'Synthetic cut' in body)
    model=http.server.ThreadingHTTPServer(('127.0.0.1',0),Model);threading.Thread(target=model.serve_forever,daemon=True).start();stack.callback(model.server_close);stack.callback(model.shutdown)
    s,j=call('/api/admin/accounts/import',{'provider':'openai','data':{'authentication_kind':'api_key','name':'loopback-only test','base_url':'http://127.0.0.1:'+str(model.server_port)+'/v1','api_key':apikey,'protocol':'responses','transport':'http'}});print('stock imported local synthetic upstream',s,flush=True)
    s,j=call('/api/admin/client-keys/create',{'name':'ephemeral lab','groupIds':[],'maxConcurrency':4,'requestsPerMinute':500});modelkey='Bearer '+j['data']['plaintextKey'];print('stock ephemeral model key',s,flush=True)
@@ -117,8 +133,10 @@ def main():
     rr=subprocess.run([gate,'-test.run','^TestIsolatedOfficialRS$','-test.v'],input=json.dumps({'Pair':k,'Model':modelkey,'Mode':mode}).encode(),stdout=subprocess.PIPE,stderr=subprocess.STDOUT,env=dict(penv,ORCA_SYNTHETIC_RS_GATE='1'),cwd=str(repo/'orca/peer'),timeout=55)
     msg=redacted(rr.stdout.decode()).replace(pair,'[test bearer]').replace(modelkey,'[test auth]').replace(k,'[test enrollment]')
     print('ACTUAL RS '+mode, msg,flush=True)
-    if rr.returncode:raise Exception('stock new peer E2E failed '+mode)
+    if rr.returncode or '--- PASS: TestIsolatedOfficialRS' not in msg:raise Exception('stock new peer E2E failed '+mode)
    peer_matrix(pair,'off')
+   peer_matrix(pair,'cut')
+   assert gate_ui.raw(authenticated=False)[0] in (401,403)
    def cert(host,ip=False):
     cert=d/(host+'.crt');k=d/(host+'.pem')
     subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-sha256','-nodes','-keyout',str(k),'-out',str(cert),'-subj','/CN='+host,'-days','1','-addext','subjectAltName='+('IP:' if ip else 'DNS:')+host,'-addext','basicConstraints=critical,CA:FALSE'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
@@ -262,7 +280,7 @@ def main():
     s,j=call('/api/admin/plugins/instances/update',opts)
     ro=next(x for x in call('/api/admin/plugins/instances')[1]['data'] if x['artifactSha256']==sha)
     print('stock saved',name, 'running='+str(ro.get('running'))+' host=' +str(ro.get('compatibilityWarning'))+' loadError='+str(ro.get('loadError')),flush=True)
-    if not ro.get('running') or ro.get('loadError'):raise RuntimeError('stock instance not ready '+name)
+    if not ro['running'] or ro['compatibilityWarning'] or ro['loadError']:raise RuntimeError('stock instance not ready '+name)
    def enroll(method):
     ctx=ssl.create_default_context(cafile=str(directcert[0]));ctx.minimum_version=ssl.TLSVersion.TLSv1_3
     with socket.create_connection(('127.0.0.1',ctl),timeout=4) as tcp,ctx.wrap_socket(tcp,server_hostname=host) as ss:
@@ -271,7 +289,7 @@ def main():
      return j
    if published:
     policy('前向保密')
-    gate_ui.verify_published_high_upgrade(candidate,sha,enroll,peer_matrix,high)
+    gate_ui.verify_published_high_upgrade(candidate,sha,enroll,peer_matrix,high,upgrade_host)
     return
    if setup_probe:
     gate_ui.check_fresh_profile(cfg,opts,host,directcert,enroll,oldcheck,peer_matrix)
@@ -289,8 +307,7 @@ def main():
      if info['mode']!=mode or v['mode']!=mode:raise RuntimeError('wrong RS control policy')
      # The stock RS test uses the actual peer implementation via the same packaged source. No admin values are printed.
      peer_matrix((pair+'~'+v['material']) if mode=='standard' else v['material'],mode)
-   if setup_probe:
-    gate_ui.verify_cycle(policy,enroll,oldcheck,peer_matrix,high)
-   print('stock 3.68.0-rc.1 / old real binary one unchanged PID / new peer all three policies: PASS',flush=True)
+   gate_ui.verify_cycle(enroll,oldcheck,peer_matrix,high)
+   print('stock 3.70.0 / old real binary one unchanged PID / new peer all three policies: PASS',flush=True)
   except Exception as err:badlog(err)
 if __name__=='__main__':main()

@@ -678,20 +678,17 @@ mod tests {
     }
     #[test]
     fn supported_release() {
-        let v =
-            serde_json::from_slice::<serde_json::Value>(include_bytes!("../plugin.json")).unwrap();
-        let req =
-            semver::VersionReq::parse(v["engines"]["codex-proxy-rs"].as_str().unwrap()).unwrap();
+        let manifest =
+            gateway_plugin_sdk::Manifest::from_author_slice(include_bytes!("../plugin.json"))
+                .unwrap();
+        assert_eq!(manifest.version.to_string(), env!("CARGO_PKG_VERSION"));
+        let req = manifest.engines.codex_proxy_rs;
         for (name, ok) in [
-            ("3.67.0", false),
-            ("3.68.0-beta.2", false),
-            ("3.68.0-rc.1", true),
-            ("3.68.0-rc.2", true),
-            ("3.68.0", true),
-            ("3.68.1", true),
-            ("3.69.0-rc.1", false),
-            ("3.72.1", true),
-            ("4.0.0", true),
+            ("3.68.0-rc.1", false),
+            ("3.69.0", false),
+            ("3.70.0-rc.4", false),
+            ("3.70.0", true),
+            ("3.70.1", true),
         ] {
             assert_eq!(req.matches(&name.parse().unwrap()), ok);
         }

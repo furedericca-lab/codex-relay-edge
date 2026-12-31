@@ -24,7 +24,7 @@ import (
 	"time"
 )
 
-// This is a protocol-7 fixture, not a full RS deployment. It forwards a plugin
+// This is an SDK fixture, not a full RS deployment. It forwards a plugin
 // frame to the TLS socket as soon as the plugin emits it, not after the stream.
 func (f *livePlugin) pipe(q fixtureRequest, w http.ResponseWriter) error {
 	f.Lock()

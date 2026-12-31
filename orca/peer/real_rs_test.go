@@ -21,7 +21,7 @@ type liveFixture struct{ Pair, Model, Mode string }
 
 func TestIsolatedOfficialRS(t *testing.T) {
 	if os.Getenv("ORCA_SYNTHETIC_RS_GATE") != "1" {
-		t.Skip("requires the offline RS rc.1 acceptance lab; never point at a real account")
+		t.Skip("requires the offline stock RS acceptance lab; never point at a real account")
 	}
 	// The QA harness passes ephemeral credentials by anonymous stdin only.
 	var in liveFixture

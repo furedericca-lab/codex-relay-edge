@@ -11,6 +11,7 @@ import tarfile
 import tempfile
 
 PLUGIN = Path(__file__).resolve().parents[1] / "plugin.json"
+RPC_VERSION = 9
 ENTRY = "bin/relay-edge"
 LIMIT = 32 * 1024 * 1024
 MAX_SUPPORTED_FLOOR = (2, 34, 0)
@@ -47,7 +48,7 @@ def check(path):
     require(all(metadata.get(k) == v for k, v in source.items()), "Packaged manifest differs from source.")
     require(
         metadata.get("package") == {
-            "protocolVersion": 7,
+            "protocolVersion": RPC_VERSION,
             "target": {"os": "linux", "architecture": "x86_64"},
             "files": hashes,
         },
@@ -74,7 +75,7 @@ def check(path):
     ]
     require(bool(versions) and max(versions) <= MAX_SUPPORTED_FLOOR, "Build on a glibc 2.34-compatible Linux base.")
     floor = ".".join(str(n) for n in max(versions)[:2])
-    print(json.dumps({"sha256": digest, "platform": "linux/amd64", "glibc": floor, "protocol": 7}))
+    print(json.dumps({"sha256": digest, "platform": "linux/amd64", "glibc": floor, "protocol": metadata["package"]["protocolVersion"]}))
 
 
 if __name__ == "__main__":

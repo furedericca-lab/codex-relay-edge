@@ -4,7 +4,7 @@
 
 Download the [Orca ZIP](../README.md#packages) for your platform. One local gateway serves all connected conversations.
 
-Install **RS and Orca 0.2.8** and follow [trusted first pairing](../README.md#optional-protect-traffic-inside-https). Use **配對並啟用加密** with a new relay key or leave the field blank to use the saved unpinned key at the same endpoint. A new key takes priority. Changing the endpoint requires its own key. The paired status replaces this button until you edit the endpoint or enter another relay key. Use only a private random key on a trusted network. RS must explicitly allow first pairing. Disable that option after onboarding.
+Install **RS and Orca 0.2.9** and follow [trusted first pairing](../README.md#optional-protect-traffic-inside-https). Use **配對並啟用加密** with a new relay key or leave the field blank to use the saved unpinned key at the same endpoint. A new key takes priority. Changing the endpoint requires its own key. The paired status replaces this button until you edit the endpoint or enter another relay key. Use only a private random key on a trusted network. RS must explicitly allow first pairing. Disable that option after onboarding.
 
 The `cre3.` pairing key is stored in Windows Credential Manager or Linux Secret Service. The gateway can reconnect after restart without another click once the vault is available.
 
@@ -74,7 +74,7 @@ After the initial panel setup, wait for active replies to finish. Press **Stop P
 Description=Codex Relay Edge local gateway
 
 [Service]
-ExecStart=%h/.local/share/codex-relay-edge/linux-x64/0.2.8/codex-relay-peer gateway
+ExecStart=%h/.local/share/codex-relay-edge/linux-x64/0.2.9/codex-relay-peer gateway
 Restart=always
 RestartSec=2
 UMask=0077
@@ -95,7 +95,7 @@ This starts with the user manager; it does not boot WSL. **Stop Process** stops 
 
 **Windows:** For an optional per-user logon task, use these separate fields:
 
-- Program: `%LOCALAPPDATA%\CodexRelayEdge\windows-x64\0.2.8\codex-relay-peer.exe` (resolve the absolute path for the current account).
+- Program: `%LOCALAPPDATA%\CodexRelayEdge\windows-x64\0.2.9\codex-relay-peer.exe` (resolve the absolute path for the current account).
 - Arguments: `gateway`. Do not put the pairing key in the task.
 
 ### 2. Point the default provider at the local gateway

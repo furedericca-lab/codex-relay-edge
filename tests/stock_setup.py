@@ -1,4 +1,4 @@
-"""Extra opt-in release qualification. Requires the existing isolated stock_matrix harness."""
+"""Management and upgrade probes for the isolated stock_matrix harness."""
 import json, os, re, time, urllib.error, urllib.request
 from pathlib import Path
 
@@ -26,14 +26,16 @@ class SetupProbe:
    if sc==200 and res['mode']==mode:return
    time.sleep(.1)
   raise AssertionError('requested tier never verified active')
- def upgrade_from_off(self,candidate,oldsha):
+ def upgrade_from_off(self,candidate,oldsha,upgrade_host):
   row=self.row();assert row['running'] and row['secretFields']==['relay-key'] and row['artifactSha256']==oldsha
+  upgrade_host()
   if os.environ.get('RELAY_STOCK_WEB'):
    self.browser_install(candidate)
   else:
    self.call('/api/admin/plugins/artifacts/upload?sha256='+self.sha,candidate,True)
    self.call('/api/admin/plugins/instances/switch-version',{'id':self.instance,'target':{'artifactSha256':self.sha,'expectedRevision':row['revision']}})
   r=self.row(); before=dict(row['configuration']);after=dict(r['configuration'])
+  assert not r['compatibilityWarning'] and not r['loadError'] and r['bindings']==row['bindings']
   if 'trust-relay-key' not in before:assert after.pop('trust-relay-key',False)==False
   if 'inner-policy' not in before: assert after.pop('inner-policy','關閉')=='關閉'
   assert r['artifactSha256']==self.sha and r['running'] and after==before and r['secretFields']==['relay-key'],(r['running'],before,after,r['secretFields'])
@@ -168,7 +170,7 @@ class SetupProbe:
   status,msg=self.raw({'mode':'forward-secret','revision':info['revision']})
   assert status==409 and msg['code']=='restore' and self.raw()[1]['mode']=='off'
   print('SETUP: empty old Off + private trusted profile -> exactly one mode selection; Standard used original credential, High generated once in RS, reused after restart, lost key never regenerated',flush=True)
- def verify_cycle(self,manual,enroll,oldcheck,peer,original):
+ def verify_cycle(self,enroll,oldcheck,peer,original):
   # Earlier stock matrix seeded a pre-existing High credential and returned the policy to Off.
   prev=self.raw()[1]['revision']
   for mode in ('standard','forward-secret','standard','off'):
@@ -182,20 +184,25 @@ class SetupProbe:
   print('SETUP: revision-checked transitions through actual stock admin route: Standard -> High -> Standard -> Off; old key retained; same socket, current policy, no silent fallback',flush=True)
 
 
- def verify_published_high_upgrade(self, candidate, original_sha, enroll, peer, original):
+ def verify_published_high_upgrade(self, candidate, original_sha, enroll, peer, original, upgrade_host):
   # Fresh database: the released build is running High before RS has ever seen the candidate.
   assert original_sha=="c287e84d0e5e152728fd1e91c45fa8d214778f057d032ae558c5e6a9daf371e7"
   before=self.row();assert before["artifactSha256"]==original_sha and before["running"]
   assert enroll('GET')['mode']=='forward-secret' and enroll('POST')['material']==original
   peer(original,'forward-secret')
+  upgrade_host()
   if os.environ.get('RELAY_STOCK_WEB'):
    self.browser_install(candidate)
   else:
    self.call('/api/admin/plugins/artifacts/upload?sha256='+self.sha,candidate,True)
    self.call('/api/admin/plugins/instances/switch-version',{'id':self.instance,'target':{'artifactSha256':self.sha,'expectedRevision':before['revision']}})
   after=self.row();assert after["artifactSha256"]==self.sha and after["running"]
-  for field in ("configuration","bindings","secretFields"):
+  assert not after['compatibilityWarning'] and not after['loadError']
+  # Stock RS materializes the new disabled bootstrap default on upgrade from 0.2.2.
+  assert after["configuration"]["trust-relay-key"] is False
+  assert after["configuration"]=={**before["configuration"],"trust-relay-key":False}
+  for field in ("bindings","secretFields"):
    assert before[field]==after[field], f'{field} unexpectedly changed during the first upgrade'
   assert self.raw()[1]['mode']=='forward-secret' and enroll('POST')['material']==original
   peer(original,'forward-secret')
-  print('SETUP: published 0.2.2 c287e84d High -> first install of new candidate; exact configuration, bindings and original protected credential retained; same enrolled peer completes before/after, no replacement',flush=True)
+  print('SETUP: published 0.2.2 c287e84d High -> first install of new candidate; existing configuration, bindings and protected credential retained; new trust default disabled; same enrolled peer completes before/after, no replacement',flush=True)

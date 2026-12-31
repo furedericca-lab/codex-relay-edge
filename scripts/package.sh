@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-: "${RS_SRC:?Set RS_SRC to a Codex Proxy RS v3.68.0-rc.1 checkout}"
-test "$(git -C "$RS_SRC" rev-parse HEAD)" = 77ee32405995bcc3a3085c40dbf59dcd4ba5d126 || { echo 'Expected the pinned RS commit.' >&2; exit 2; }
+: "${RS_SRC:?Set RS_SRC to a Codex Proxy RS v3.70.0 checkout}"
+test "$(git -C "$RS_SRC" rev-parse HEAD)" = e110812fe1b6726459ce709ec11e7cb4f59c9643 || { echo 'Expected the pinned RS commit.' >&2; exit 2; }
 test "$(uname -sm)" = 'Linux x86_64' || { echo 'Run the native build on Linux x86_64.' >&2; exit 2; }
 case "$(rustc -vV)" in *'host: x86_64-unknown-linux-gnu'*) ;; *) echo 'Expected x86_64-unknown-linux-gnu rustc.' >&2; exit 2;; esac
 cd "$root"
