@@ -12,3 +12,7 @@ relay.key
 
 __pycache__/
 *.py[cod]
+
+# Local Control Tower evidence and independent reviews
+/.audit/
+/.evidence/
